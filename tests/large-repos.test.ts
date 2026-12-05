@@ -115,7 +115,8 @@ describe("GraphQL node limit", () => {
     expect(data.source).toBe("graphql");
     expect(data.meanIssueCloseDays).toBe(5);
     expect(data.meanPrMergeHours).toBe(24);
-    expect(data.commitsLast30Days).toBe(10);
+    // Mock commits are every 3 days, days 0 to 30 inclusive: 11 in the window.
+    expect(data.commitsLast30Days).toBe(11);
     // No REST metadata or search calls on the GraphQL path.
     expect(calls.some((c) => c.includes("/search/issues"))).toBe(false);
   });

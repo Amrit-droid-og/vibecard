@@ -1,3 +1,4 @@
+import { type GenreResult, evidence, plural } from "./evidence";
 import { basename, extensionOf, isVendored } from "../files";
 import type { RepoData } from "../types";
 import { finalize, hasDirSegment, interpolate, weighted } from "./signals";
@@ -48,13 +49,22 @@ export function contradictionFlags(data: RepoData): string[] {
  * Chaos factor, reported as-is (higher means more chaotic) and excluded from the overall
  * mean: language sprawl, contradictory signals, and outlier files.
  */
-export function scoreChaosFactor(data: RepoData): number {
+export function scoreChaosFactor(data: RepoData): GenreResult {
   const totalBytes = data.languages.reduce((a, l) => a + l.bytes, 0);
   const significant = totalBytes === 0 ? 0 : data.languages.filter((l) => l.bytes / totalBytes >= 0.05).length;
   const sprawlScore = interpolate(significant, [[1, 0], [2, 15], [3, 35], [5, 70], [7, 100]]);
 
-  const contradictionScore = Math.min(100, contradictionFlags(data).length * 25);
-  const outlierScore = interpolate(countOutlierFiles(data), [[0, 0], [1, 30], [3, 60], [6, 100]]);
+  const flags = contradictionFlags(data);
+  const contradictionScore = Math.min(100, flags.length * 25);
+  const outliers = countOutlierFiles(data);
+  const outlierScore = interpolate(outliers, [[0, 0], [1, 30], [3, 60], [6, 100]]);
 
-  return finalize(weighted([[sprawlScore, 0.35], [contradictionScore, 0.4], [outlierScore, 0.25]], 0));
+  return {
+    score: finalize(weighted([[sprawlScore, 0.35], [contradictionScore, 0.4], [outlierScore, 0.25]], 0)),
+    evidence: evidence([
+      `${plural(significant, "language")} over 5 percent`,
+      flags.length === 0 ? "no contradictions" : flags[0],
+      outliers === 0 ? "no stray files" : plural(outliers, "stray file"),
+    ]),
+  };
 }

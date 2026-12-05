@@ -1,3 +1,4 @@
+import { type GenreResult, evidence, plural } from "./evidence";
 import { basename, isSourceFile, isTestFile, isVendored } from "../files";
 import type { RepoData } from "../types";
 import { boolScore, finalize, interpolate, weighted } from "./signals";
@@ -29,7 +30,7 @@ export function hasCi(data: RepoData): boolean {
  * coverage configuration (a coverage config file, coverage settings in package.json or
  * pyproject.toml, or a coverage step in a workflow).
  */
-export function scoreTestSignal(data: RepoData): number {
+export function scoreTestSignal(data: RepoData): GenreResult {
   const sources = data.files.filter((f) => isSourceFile(f.path)).length;
   const tests = countTestFiles(data);
   const ratioScore =
@@ -39,6 +40,14 @@ export function scoreTestSignal(data: RepoData): number {
     data.files.some((f) => COVERAGE_FILES.has(basename(f.path).toLowerCase()) && f.path.split("/").length <= 2) ||
     data.workflows.some((w) => /codecov|coveralls|--coverage|coverage report|pytest-cov|cov-report|c8 |nyc /i.test(w.content)) ||
     data.rootConfigs.some((c) => /^\[tool\.coverage|"coverageThreshold"\s*:|"(test:)?coverage"\s*:/m.test(c.content));
+  const ci = hasCi(data);
 
-  return finalize(weighted([[ratioScore, 0.5], [boolScore(hasCi(data)), 0.3], [boolScore(hasCoverage), 0.2]], 0));
+  return {
+    score: finalize(weighted([[ratioScore, 0.5], [boolScore(ci), 0.3], [boolScore(hasCoverage), 0.2]], 0)),
+    evidence: evidence([
+      `${plural(tests, "test file")} for ${plural(sources, "source file")}`,
+      ci ? "CI" : "no CI",
+      hasCoverage ? "coverage config" : "no coverage config",
+    ]),
+  };
 }

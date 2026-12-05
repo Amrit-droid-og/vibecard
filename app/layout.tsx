@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { SiteHeader } from "@/components/SiteHeader";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -20,7 +21,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <div className="flex-1">{children}</div>
+        <footer className="mx-auto w-full max-w-6xl px-5 py-8 text-xs text-zinc-600">
+          Public GitHub and deps.dev data. Nothing is stored. Scores are fixed for each UTC day.
+        </footer>
+      </body>
     </html>
   );
 }

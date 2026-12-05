@@ -1,3 +1,4 @@
+import { type GenreResult, evidence } from "./evidence";
 import { isSourceFile, quantile } from "../files";
 import type { RepoData, SourceSample } from "../types";
 import { finalize, interpolate, median, weighted } from "./signals";
@@ -37,7 +38,7 @@ export function linesPerFunction(samples: SourceSample[]): number | null {
  * Maintainability: median and 90th percentile source file size, TODO and FIXME density,
  * and average function length estimated from sampled source files.
  */
-export function scoreMaintainability(data: RepoData): number {
+export function scoreMaintainability(data: RepoData): GenreResult {
   const sizes = data.files.filter((f) => isSourceFile(f.path)).map((f) => f.size / 1024);
   const med = median(sizes);
   const medianScore = med === null ? null : interpolate(med, [[4, 100], [8, 85], [16, 60], [32, 30], [64, 5]]);
@@ -49,7 +50,17 @@ export function scoreMaintainability(data: RepoData): number {
   const fnLines = linesPerFunction(data.sourceSamples);
   const functionScore = fnLines === null ? null : interpolate(fnLines, [[15, 100], [30, 75], [60, 40], [120, 10]]);
 
-  return finalize(
-    weighted([[medianScore, 0.3], [p90Score, 0.2], [todoScore, 0.25], [functionScore, 0.25]], MAINTAINABILITY_UNKNOWN),
-  );
+  return {
+    score: finalize(
+      weighted([[medianScore, 0.3], [p90Score, 0.2], [todoScore, 0.25], [functionScore, 0.25]], MAINTAINABILITY_UNKNOWN),
+    ),
+    evidence:
+      med === null
+        ? "No source code to measure"
+        : evidence([
+            `median source file ${med < 10 ? med.toFixed(1) : Math.round(med)} KB`,
+            density === null ? null : density === 0 ? "no TODOs" : `${density.toFixed(1)} TODOs per 1k lines`,
+            fnLines === null ? null : `${Math.round(fnLines)} lines per function`,
+          ]),
+  };
 }

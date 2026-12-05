@@ -19,6 +19,7 @@ import { ImageResponse } from "@vercel/og";
 import { RadarChart, radarPoint } from "@/components/RadarChart";
 import { cardHash } from "./card-hash";
 import { cardMeta, embedCardMeta } from "./png-meta";
+import { scoreColor } from "./score-color";
 import { GENRES } from "./scoring";
 import type { CardInput, GenreId } from "./types";
 
@@ -38,12 +39,7 @@ const RADAR_BOX_W = 1080;
 const RADAR_BOX_H = 690;
 const LABEL_OFFSET = 34;
 
-/** Score color: red below 40, amber 40 to 70, green above 70. */
-export function scoreColor(score: number): string {
-  if (score < 40) return "#ef4444";
-  if (score <= 70) return "#f59e0b";
-  return "#22c55e";
-}
+export { scoreColor };
 
 /** Printable ASCII only, trimmed and truncated with three dots. */
 export function cardText(s: string, max: number): string {

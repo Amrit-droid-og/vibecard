@@ -48,7 +48,6 @@ function graphqlRepo(owner: string, name: string) {
         recent: {
           nodes: Array.from({ length: 30 }, (_, i) => ({ committedDate: iso(i * 3), author: { name: "x", email: null, user: { login: i % 2 ? "ann" : "bob" } } })),
         },
-        month: { totalCount: 10 },
       },
     },
     readme0: { text: "# mocked\n\nDoes a thing.\n\n```\nnpm i mocked\n```\n" },
@@ -146,8 +145,7 @@ export function installFetchMock(plan: MockPlan): { calls: string[] } {
         if (graphql === "nodelimit") {
           return json({ errors: [{ type: "MAX_NODE_LIMIT_EXCEEDED", message: "This query requests up to 600,000 possible nodes which exceeds the maximum limit of 500,000." }] }, 200, rl);
         }
-        const vars = JSON.parse(String(init?.body)).variables as { owner: string; name: string; since: string };
-        if (typeof vars.since !== "string") throw new Error("query sent without $since");
+        const vars = JSON.parse(String(init?.body)).variables as { owner: string; name: string };
         return json(
           { data: { rateLimit: { cost: 1, limit: 5000, remaining: 4999, resetAt: "2286-11-20T17:46:39Z" }, repository: graphqlRepo(vars.owner, vars.name) } },
           200,
@@ -177,6 +175,12 @@ export function installFetchMock(plan: MockPlan): { calls: string[] } {
     }
     if (u.hostname === "api.deps.dev") {
       if (plan.depsDev !== "ok") return failure(plan.depsDev);
+      const versionMatch = /\/packages\/([^/]+)\/versions\/([^/]+)$/.exec(u.pathname);
+      if (versionMatch) {
+        // zod carries one advisory at every version, so advisory counting is visible in tests.
+        const pkg = decodeURIComponent(versionMatch[1]);
+        return json({ versionKey: { version: decodeURIComponent(versionMatch[2]) }, advisoryKeys: pkg === "zod" ? [{ id: "GHSA-mock-0001" }] : [] });
+      }
       return json(depsDevPackage(decodeURIComponent(u.pathname.split("/").pop() ?? "")));
     }
     if (u.hostname === "raw.githubusercontent.com") {

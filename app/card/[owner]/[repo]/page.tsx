@@ -86,9 +86,9 @@ export default async function CardPage({ params }: { params: Promise<Params> }) 
   const owner = loaded.kind === "card" ? loaded.result.owner : s.owner;
   const repo = loaded.kind === "card" ? loaded.result.repo : s.repo;
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col items-center px-5 py-16 sm:py-24">
-      <h1 className="mb-8 text-sm font-semibold tracking-wide text-zinc-400">
-        {owner}/{repo}
+    <main className="mx-auto flex w-full max-w-6xl flex-col px-5 pt-6 pb-20 sm:pt-10">
+      <h1 className="sr-only">
+        VibeCard for {owner}/{repo}
       </h1>
       <VibeCardPreview
         owner={owner}
@@ -97,7 +97,7 @@ export default async function CardPage({ params }: { params: Promise<Params> }) 
         imageSrc={cardImagePath(owner, repo, loaded.kind === "card" ? loaded.version : null)}
         error={loaded.kind === "error" ? loaded.message : null}
       />
-      <Link href="/" className="mt-12 text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200">
+      <Link href="/" className="mt-12 self-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200">
         Score another repo
       </Link>
     </main>

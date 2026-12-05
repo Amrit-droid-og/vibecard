@@ -18,29 +18,39 @@ import { scorePatternOriginality } from "./pattern-originality";
 import { scoreSecurityPosture } from "./security-posture";
 import { scoreTestSignal } from "./test-signal";
 import { scoreToolingCurrency } from "./tooling-currency";
+import type { GenreResult } from "./evidence";
 import { DAY_MS } from "./signals";
 
 export interface GenreDefinition {
   id: GenreId;
   label: string;
   short: string;
+  /** Score and evidence line. */
+  evaluate: (data: RepoData, nowMs: number) => GenreResult;
+  /** Score only. */
   score: (data: RepoData, nowMs: number) => number;
+}
+
+type Evaluate = (data: RepoData, nowMs: number) => GenreResult;
+
+function genre(id: GenreId, label: string, short: string, evaluate: Evaluate): GenreDefinition {
+  return { id, label, short, evaluate, score: (d, n) => evaluate(d, n).score };
 }
 
 /** Canonical genre order. Index 11 (chaos factor) is excluded from the overall mean. */
 export const GENRES: GenreDefinition[] = [
-  { id: "heat", label: "Heat", short: "Heat", score: scoreHeat },
-  { id: "pattern-originality", label: "Pattern originality", short: "Originality", score: (d) => scorePatternOriginality(d) },
-  { id: "security-posture", label: "Security posture", short: "Security", score: scoreSecurityPosture },
-  { id: "doc-gospel", label: "Doc gospel", short: "Docs", score: (d) => scoreDocGospel(d) },
-  { id: "test-signal", label: "Test signal", short: "Tests", score: (d) => scoreTestSignal(d) },
-  { id: "community-pulse", label: "Community pulse", short: "Community", score: (d) => scoreCommunityPulse(d) },
-  { id: "abandonment-risk", label: "Abandonment risk", short: "Upkeep", score: scoreAbandonmentRisk },
-  { id: "code-aesthetics", label: "Code aesthetics", short: "Aesthetics", score: (d) => scoreCodeAesthetics(d) },
-  { id: "tooling-currency", label: "Tooling currency", short: "Tooling", score: scoreToolingCurrency },
-  { id: "hype-cycle", label: "Hype cycle", short: "Hype", score: scoreHypeCycle },
-  { id: "maintainability", label: "Maintainability", short: "Maintainability", score: (d) => scoreMaintainability(d) },
-  { id: "chaos-factor", label: "Chaos factor", short: "Chaos", score: (d) => scoreChaosFactor(d) },
+  genre("heat", "Heat", "Heat", scoreHeat),
+  genre("pattern-originality", "Pattern originality", "Originality", (d) => scorePatternOriginality(d)),
+  genre("security-posture", "Security posture", "Security", scoreSecurityPosture),
+  genre("doc-gospel", "Doc gospel", "Docs", (d) => scoreDocGospel(d)),
+  genre("test-signal", "Test signal", "Tests", (d) => scoreTestSignal(d)),
+  genre("community-pulse", "Community pulse", "Community", (d) => scoreCommunityPulse(d)),
+  genre("abandonment-risk", "Abandonment risk", "Upkeep", scoreAbandonmentRisk),
+  genre("code-aesthetics", "Code aesthetics", "Aesthetics", (d) => scoreCodeAesthetics(d)),
+  genre("tooling-currency", "Tooling currency", "Tooling", scoreToolingCurrency),
+  genre("hype-cycle", "Hype cycle", "Hype", scoreHypeCycle),
+  genre("maintainability", "Maintainability", "Maintainability", (d) => scoreMaintainability(d)),
+  genre("chaos-factor", "Chaos factor", "Chaos", (d) => scoreChaosFactor(d)),
 ];
 
 /** UTC midnight of the given instant: the reference time for a day's worth of cards. */
@@ -58,6 +68,11 @@ export function overallScore(genres: GenreScore[]): number {
 /** Score given to a genre whose input failed. */
 export const NOT_SCORED = 50;
 
+/** Evidence line for a genre that could not be scored. */
+export const NOT_SCORED_EVIDENCE = "Not scored: its source data could not be fetched";
+/** Evidence line for every genre when GitHub could not be read at all. */
+export const UNAVAILABLE_EVIDENCE = "Not scored: GitHub could not be read";
+
 /**
  * Scores every genre and derives overall, archetype and verdict. Genres listed in
  * data.notScored score NOT_SCORED and are left out of the archetype pick, so a placeholder
@@ -66,7 +81,7 @@ export const NOT_SCORED = 50;
  */
 export function scoreRepo(data: RepoData, asOfMs: number): ScoreResult {
   if (data.unavailable) {
-    const genres: GenreScore[] = GENRES.map((g) => ({ id: g.id, label: g.label, short: g.short, score: NOT_SCORED }));
+    const genres: GenreScore[] = GENRES.map((g) => ({ id: g.id, label: g.label, short: g.short, score: NOT_SCORED, evidence: UNAVAILABLE_EVIDENCE }));
     return {
       owner: data.owner,
       repo: data.name,
@@ -83,12 +98,10 @@ export function scoreRepo(data: RepoData, asOfMs: number): ScoreResult {
     };
   }
   const unavailable = new Set(data.notScored ?? []);
-  const genres: GenreScore[] = GENRES.map((g) => ({
-    id: g.id,
-    label: g.label,
-    short: g.short,
-    score: unavailable.has(g.id) ? NOT_SCORED : g.score(data, asOfMs),
-  }));
+  const genres: GenreScore[] = GENRES.map((g) => {
+    const r = unavailable.has(g.id) ? { score: NOT_SCORED, evidence: NOT_SCORED_EVIDENCE } : g.evaluate(data, asOfMs);
+    return { id: g.id, label: g.label, short: g.short, score: r.score, evidence: r.evidence };
+  });
   const chaos = genres.find((g) => g.id === "chaos-factor")?.score ?? 0;
   const notScored = GENRES.map((g) => g.id).filter((id) => unavailable.has(id));
   const scored = genres.filter((g) => unavailable.has(g.id) === false && g.id !== "chaos-factor");

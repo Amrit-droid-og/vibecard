@@ -211,8 +211,9 @@ function blobField(alias: string, path: string): string {
  * under a single object, and none asks for more than 100 nodes. Every selection feeds a
  * scoring genre or the card:
  *   createdAt, stargazerCount, forkCount        hype cycle, heat (repo age)
- *   pushedAt, recent, month                     heat, abandonment risk, community pulse
+ *   pushedAt, recent                            heat, abandonment risk, community pulse
  *   isArchived, openIssues, staleIssues          abandonment risk
+ *   isSecurityPolicyEnabled                      security posture (counts org-level policies)
  *   closedIssues (count and close times)         abandonment risk, community pulse
  *   mergedPrs (merge times)                      heat
  *   hasDiscussionsEnabled, discussions           community pulse
@@ -221,12 +222,15 @@ function blobField(alias: string, path: string): string {
  *   readme, manifests, workflows                 doc gospel, tooling currency, test signal, security posture
  *   oid                                          the tree, raw samples and lockfile lookups
  *   owner, name, nameWithOwner, isPrivate        the card header and the private repo guard
+ * There is no commit count for the last 30 days: history(since:) { totalCount } walks
+ * every commit in the window and took over 6 seconds on the kernel. commitsInWindow()
+ * derives it from the 30 most recent commits instead.
  * Lockfile commit dates are not here: a path-filtered history on a repo with no such file
  * walks the whole history, which is what made the kernel time out. They are one REST call
  * after the tree shows which lockfile exists.
  */
 export const REPO_QUERY = `
-query RepoCard($owner: String!, $name: String!, $since: GitTimestamp!) {
+query RepoCard($owner: String!, $name: String!) {
   rateLimit { cost limit remaining resetAt }
   repository(owner: $owner, name: $name) {
     name
@@ -237,6 +241,7 @@ query RepoCard($owner: String!, $name: String!, $since: GitTimestamp!) {
     forkCount
     isArchived
     isPrivate
+    isSecurityPolicyEnabled
     diskUsage
     hasDiscussionsEnabled
     owner { login avatarUrl(size: 160) }
@@ -253,7 +258,6 @@ query RepoCard($owner: String!, $name: String!, $since: GitTimestamp!) {
         ... on Commit {
           oid
           recent: history(first: 30) { nodes { committedDate author { name email user { login } } } }
-          month: history(since: $since) { totalCount }
         }
       }
     }
@@ -279,6 +283,7 @@ interface GqlRepo {
   forkCount: number;
   isArchived: boolean;
   isPrivate: boolean;
+  isSecurityPolicyEnabled: boolean | null;
   diskUsage: number | null;
   hasDiscussionsEnabled: boolean;
   owner: { login: string; avatarUrl: string };
@@ -294,7 +299,6 @@ interface GqlRepo {
     target: {
       oid?: string;
       recent?: { nodes: GqlCommitNode[] };
-      month?: { totalCount: number };
     } | null;
   } | null;
   workflows: { entries: { name: string; object: Blob }[] } | null;
@@ -314,8 +318,8 @@ const graphqlCache = new LruCache<GqlRepo>(300, 10 * 60 * 1000);
  * the node limit, or any other query error; NotFound, rate limit and token errors pass
  * through unchanged.
  */
-async function fetchRepoGraphql(owner: string, name: string, since: string): Promise<GqlRepo> {
-  const key = `${owner}/${name}@${since}`.toLowerCase();
+async function fetchRepoGraphql(owner: string, name: string): Promise<GqlRepo> {
+  const key = `${owner}/${name}`.toLowerCase();
   const cached = graphqlCache.get(key);
   if (cached) return cached;
 
@@ -324,7 +328,7 @@ async function fetchRepoGraphql(owner: string, name: string, since: string): Pro
   const res = await safeFetchText(`${API}/graphql`, {
     method: "POST",
     headers: { ...authHeaders(), "Content-Type": "application/json" },
-    body: JSON.stringify({ query: REPO_QUERY, variables: { owner, name, since } }),
+    body: JSON.stringify({ query: REPO_QUERY, variables: { owner, name } }),
     timeoutMs: GRAPHQL_TIMEOUT_MS,
     retries: 0,
     label: "GitHub GraphQL",
@@ -733,9 +737,68 @@ export function publishedAtForSpec(summary: PackageSummary, spec: string, ecosys
   return newest;
 }
 
-async function resolveRelease(ecosystem: Ecosystem, dep: Dependency): Promise<{ release: DependencyRelease; lookup: Lookup["status"]; failure: string | null }> {
+/**
+ * Exact registry version a spec resolves to, chosen from the versions deps.dev lists, so
+ * the advisory lookup asks for a version that exists: the pinned version for exact specs,
+ * the newest release in the allowed line for ranges, and the default version otherwise.
+ */
+export function resolveVersionForSpec(summary: PackageSummary, spec: string, ecosystem: Ecosystem): string | null {
+  const kind = rangeKind(spec, ecosystem);
+  const parsed = parseVersion(spec);
+  if (kind === "any" || parsed === null) return summary.latest;
+  if (kind === "exact") {
+    let earliest: [string, string] | null = null;
+    for (const [ver, at] of summary.versions) {
+      const v = ver.replace(/^v/, "");
+      if (v === parsed.base) return ver;
+      if (v.startsWith(`${parsed.base}.`) && (earliest === null || at < earliest[1])) earliest = [ver, at];
+    }
+    return earliest ? earliest[0] : summary.latest;
+  }
+  const sameMinor = kind === "minor" || parsed.major === 0;
+  let newest: [string, string] | null = null;
+  for (const [ver, at] of summary.versions) {
+    const parts = versionParts(ver);
+    if (parts === null || parts[0] !== parsed.major) continue;
+    if (sameMinor && parts[1] !== parsed.minor) continue;
+    if (newest === null || at > newest[1]) newest = [ver, at];
+  }
+  return newest ? newest[0] : summary.latest;
+}
+
+/** Advisory count per exact version; a version's advisories change rarely, so a day is fine. */
+const advisoryCache = new LruCache<number | null>(3000, 24 * 60 * 60 * 1000);
+
+/**
+ * Known advisories for one exact version, from deps.dev. Null when the lookup did not
+ * answer (failure or unknown version); the security scorer then skips the advisory signal.
+ */
+async function fetchAdvisoryCount(ecosystem: Ecosystem, name: string, version: string): Promise<{ count: number | null; failure: string | null }> {
+  const key = `${ecosystem}:${name}@${version}`;
+  const hit = advisoryCache.get(key);
+  if (hit !== undefined) return { count: hit, failure: null };
+  const url = `${depsDevBaseUrl()}/v3/systems/${DEPS_DEV_SYSTEM[ecosystem]}/packages/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}`;
+  const res = await safeFetchJson<{ advisoryKeys?: { id: string }[] }>(url, { label: "deps.dev" });
+  if (res.ok === false) {
+    if (res.reason === "deps.dev 404") {
+      advisoryCache.set(key, null);
+      return { count: null, failure: null };
+    }
+    return { count: null, failure: res.reason };
+  }
+  const count = Array.isArray(res.data.advisoryKeys) ? res.data.advisoryKeys.length : 0;
+  advisoryCache.set(key, count);
+  return { count, failure: null };
+}
+
+async function resolveRelease(
+  ecosystem: Ecosystem,
+  dep: Dependency,
+): Promise<{ release: DependencyRelease; lookup: Lookup["status"]; failure: string | null; advisoryFailure: string | null }> {
   const lookup = await fetchPackageSummary(ecosystem, dep.name);
   const summary = lookup.status === "found" ? lookup.summary : null;
+  const resolvedVersion = summary ? resolveVersionForSpec(summary, dep.declared, ecosystem) : null;
+  const advisory = resolvedVersion ? await fetchAdvisoryCount(ecosystem, dep.name, resolvedVersion) : { count: null, failure: null };
   const latestParsed = summary?.latest ? parseVersion(summary.latest) : null;
   const floating = isFloatingSpec(dep.declared);
   const declaredParsed = floating ? latestParsed : parseVersion(dep.declared);
@@ -750,8 +813,10 @@ async function resolveRelease(ecosystem: Ecosystem, dep: Dependency): Promise<{ 
     latestMinor: latestParsed?.minor ?? null,
     declaredPublishedAt,
     lastPublishedAt: summary?.lastPublishedAt ?? null,
+    resolvedVersion,
+    advisories: advisory.count,
   };
-  return { release, lookup: lookup.status, failure: lookup.status === "failed" ? lookup.reason : null };
+  return { release, lookup: lookup.status, failure: lookup.status === "failed" ? lookup.reason : null, advisoryFailure: advisory.failure };
 }
 
 /**
@@ -813,6 +878,22 @@ function blobText(repo: GqlRepo, alias: string): string | null {
 const STALE_ISSUE_DAYS = 180;
 const DAY = 86_400_000;
 
+/**
+ * Commits in the 30 days before nowMs, from the most recent commits (newest first, at most
+ * 30). When the oldest of them is outside the window the count is exact. When all of them
+ * fall inside it, the window holds more than the sample, so the count is extrapolated from
+ * the span they cover: 30 commits over 6 days reads as about 150 a month.
+ */
+export function commitsInWindow(dates: string[], nowMs: number, sample = 30): number {
+  const windowStart = nowMs - 30 * DAY;
+  const times = dates.map((d) => Date.parse(d)).filter((t) => Number.isFinite(t) && t <= nowMs);
+  const inside = times.filter((t) => t >= windowStart);
+  if (inside.length < sample || inside.length < times.length) return inside.length;
+  const oldest = Math.min(...inside);
+  const spanDays = Math.max(1, (nowMs - oldest) / DAY);
+  return Math.round((inside.length * 30) / spanDays);
+}
+
 /** Mean of a list of [start, end] ISO pairs in the given unit; null when there are none. */
 export function meanDuration(pairs: [string, string | null][], unitMs: number): number | null {
   const values = pairs
@@ -855,6 +936,7 @@ interface CoreFacts {
   forks: number;
   primaryLanguage: string | null;
   license: string | null;
+  securityPolicyEnabled: boolean | null;
   isArchived: boolean;
   diskUsageKb: number;
   hasDiscussions: boolean;
@@ -910,6 +992,9 @@ async function assembleRepoData(core: CoreFacts, avatarPromise: Promise<{ uri: s
     degraded.push(sampleResult.failure);
     notScored.add("maintainability");
   }
+  // A failed advisory lookup drops only the advisory signal from security posture.
+  const advisoryFailure = registry ? null : ([...depResults, ...(frameworkResult ? [frameworkResult] : [])].find((r) => r.advisoryFailure)?.advisoryFailure ?? null);
+  if (advisoryFailure) degraded.push(`${advisoryFailure} on advisories`);
   if (avatar.failure) degraded.push(avatar.failure);
 
   return {
@@ -923,6 +1008,7 @@ async function assembleRepoData(core: CoreFacts, avatarPromise: Promise<{ uri: s
     forks: core.forks,
     primaryLanguage: core.primaryLanguage,
     license: core.license,
+    securityPolicyEnabled: core.securityPolicyEnabled,
     isArchived: core.isArchived,
     diskUsageKb: core.diskUsageKb,
     hasDiscussions: core.hasDiscussions,
@@ -966,11 +1052,10 @@ export const GENRE_IDS: GenreId[] = [
  * GraphqlUnavailableError when the query fails so fetchRepoDataWithFallback can use REST.
  */
 export async function fetchRepoData(owner: string, name: string, nowMs: number = Date.now()): Promise<RepoData> {
-  const since = new Date(nowMs - 30 * DAY).toISOString();
   // The tree does not depend on the query's answer, so both run at once.
   const treePromise = fetchTree(owner, name, "HEAD");
   treePromise.catch(() => undefined);
-  const repo = await fetchRepoGraphql(owner, name, since);
+  const repo = await fetchRepoGraphql(owner, name);
   const realOwner = repo.owner.login;
   const realName = repo.name;
   const head = repo.defaultBranchRef?.target ?? null;
@@ -997,13 +1082,14 @@ export async function fetchRepoData(owner: string, name: string, nowMs: number =
       forks: repo.forkCount,
       primaryLanguage: repo.primaryLanguage?.name ?? null,
       license: repo.licenseInfo ? (repo.licenseInfo.spdxId ?? repo.licenseInfo.name) : null,
+      securityPolicyEnabled: typeof repo.isSecurityPolicyEnabled === "boolean" ? repo.isSecurityPolicyEnabled : null,
       isArchived: repo.isArchived,
       diskUsageKb: repo.diskUsage ?? 0,
       hasDiscussions: repo.hasDiscussionsEnabled,
       discussionCount: repo.discussions?.totalCount ?? 0,
       languages: (repo.languages?.edges ?? []).map((e) => ({ name: e.node.name, bytes: e.size })),
       commits: (head?.recent?.nodes ?? []).map((n) => ({ date: n.committedDate, author: commitAuthor(n) })),
-      commitsLast30Days: head?.month?.totalCount ?? 0,
+      commitsLast30Days: commitsInWindow((head?.recent?.nodes ?? []).map((n) => n.committedDate), nowMs),
       openIssueCount: repo.openIssues.totalCount,
       closedIssueCount: repo.closedIssues.totalCount,
       meanIssueCloseDays: meanDuration(repo.closedIssues.nodes.map((n) => [n.createdAt, n.closedAt]), DAY),
@@ -1140,7 +1226,6 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
   const repo = repoRes.json;
   if (repo === null || repo.private) throw new NotFoundError();
 
-  const since = nowMs - 30 * DAY;
   const commits: CommitInfo[] = (commitsRes.json ?? []).map((c) => ({
     date: c.commit.committer?.date ?? c.commit.author?.date ?? "",
     author: c.author?.login?.toLowerCase() ?? c.commit.author?.email?.toLowerCase() ?? c.commit.author?.name?.toLowerCase() ?? "unknown",
@@ -1198,6 +1283,7 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
       forks: repo.forks_count,
       primaryLanguage: repo.language,
       license: repo.license ? (repo.license.spdx_id && repo.license.spdx_id !== "NOASSERTION" ? repo.license.spdx_id : repo.license.name) : null,
+      securityPolicyEnabled: null,
       isArchived: repo.archived,
       diskUsageKb: repo.size ?? 0,
       hasDiscussions: repo.has_discussions === true,
@@ -1207,7 +1293,7 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
         .sort((a, b) => b.bytes - a.bytes || byString(a.name, b.name))
         .slice(0, 20),
       commits,
-      commitsLast30Days: commits.filter((c) => Date.parse(c.date) >= since).length,
+      commitsLast30Days: commitsInWindow(commits.map((c) => c.date), nowMs),
       openIssueCount: open ?? 0,
       closedIssueCount: closed ?? 0,
       meanIssueCloseDays: null,
@@ -1242,6 +1328,7 @@ export function unavailableRepoData(owner: string, name: string, reasons: string
     forks: 0,
     primaryLanguage: null,
     license: null,
+    securityPolicyEnabled: null,
     isArchived: false,
     diskUsageKb: 0,
     hasDiscussions: false,
@@ -1301,6 +1388,7 @@ export function resetDataCachesForTest(): void {
   registryCache.clear();
   avatarCache.clear();
   sampleCache.clear();
+  advisoryCache.clear();
   rateState.core = undefined;
   rateState.graphql = undefined;
   rateState.search = undefined;

@@ -47,6 +47,10 @@ export interface DependencyRelease {
   declaredPublishedAt: string | null;
   /** Most recent publish of any version of the package. */
   lastPublishedAt: string | null;
+  /** Exact registry version the declared spec resolves to (the default version for open ranges). */
+  resolvedVersion: string | null;
+  /** Known advisories at resolvedVersion, from deps.dev; null when the lookup did not answer. */
+  advisories: number | null;
 }
 
 export interface Manifest {
@@ -88,6 +92,8 @@ export interface RepoData {
   forks: number;
   primaryLanguage: string | null;
   license: string | null;
+  /** GitHub's own flag for a security policy (repo or organization level); null when unknown. */
+  securityPolicyEnabled: boolean | null;
   isArchived: boolean;
   /** Repository size reported by GitHub, in kilobytes. */
   diskUsageKb: number;
@@ -153,6 +159,8 @@ export interface GenreScore {
   short: string;
   /** Integer 0-100. */
   score: number;
+  /** What drove the score, in one factual line: sentence case, under 70 characters. */
+  evidence: string;
 }
 
 export interface ScoreResult {

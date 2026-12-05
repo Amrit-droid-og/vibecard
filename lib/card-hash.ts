@@ -6,11 +6,15 @@
  */
 
 import { createHash } from "node:crypto";
-import type { ScoreResult } from "./types";
+import type { GenreScore, ScoreResult } from "./types";
 
 export const CARD_HASH_LENGTH = 12;
 
-export function cardHash(r: Pick<ScoreResult, "fullName" | "genres" | "overall" | "archetype" | "verdict" | "notScored">): string {
+export interface HashInput extends Pick<ScoreResult, "fullName" | "overall" | "archetype" | "verdict" | "notScored"> {
+  genres: Pick<GenreScore, "id" | "score">[];
+}
+
+export function cardHash(r: HashInput): string {
   const payload = JSON.stringify({
     repo: r.fullName.toLowerCase(),
     genres: r.genres.map((g) => [g.id, g.score]),
@@ -28,12 +32,13 @@ export function cardVersion(r: ScoreResult): string | null {
 }
 
 /**
- * Cache-Control for a card response: immutable when the requested version matches, one
- * minute for an unavailable card, otherwise an hour at the edge.
+ * Cache-Control shared by /api/card and /api/badge: immutable when the requested version
+ * matches the card hash, one minute for an unavailable card, otherwise an hour at the edge
+ * with a day of stale-while-revalidate (scores only change at UTC midnight or on new data).
  */
 export function cardCacheControl(requestedVersion: string | null, card: ScoreResult): string {
   if (card.unavailable) return "public, s-maxage=60";
   return requestedVersion !== null && requestedVersion === cardHash(card)
     ? "public, max-age=31536000, immutable"
-    : "public, s-maxage=3600, stale-while-revalidate=600";
+    : "public, s-maxage=3600, stale-while-revalidate=86400";
 }

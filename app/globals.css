@@ -19,3 +19,96 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes radar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slide {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.35s ease-out both;
+}
+
+.bar {
+  transform-origin: left center;
+  animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.radar-shape {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: radar-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.radar-label {
+  transition: fill 0.15s;
+}
+
+g[role="button"]:focus-visible .radar-label {
+  fill: #ffffff;
+  text-decoration: underline;
+}
+
+.indeterminate {
+  animation: slide 1.2s ease-in-out infinite;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.04) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in,
+  .bar,
+  .radar-shape,
+  .indeterminate,
+  .shimmer {
+    animation: none;
+  }
+}

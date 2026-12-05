@@ -1,3 +1,4 @@
+import { type GenreResult, evidence, formatDays, plural } from "./evidence";
 import type { RepoData } from "../types";
 import { finalize, interpolate, weighted } from "./signals";
 
@@ -12,7 +13,7 @@ export function isBot(author: string): boolean {
  * (the REST fallback has no close times or discussion counts) are neutral: they drop out
  * and the remaining parts are reweighted.
  */
-export function scoreCommunityPulse(data: RepoData): number {
+export function scoreCommunityPulse(data: RepoData): GenreResult {
   const closeDays = data.meanIssueCloseDays !== null && Number.isFinite(data.meanIssueCloseDays) ? Math.max(0, data.meanIssueCloseDays) : null;
   const closeScore = closeDays === null ? null : interpolate(closeDays, [[1, 100], [7, 80], [30, 55], [90, 30], [365, 5]]);
 
@@ -22,5 +23,12 @@ export function scoreCommunityPulse(data: RepoData): number {
 
   const discussionScore = data.hasDiscussions === false ? 0 : data.discussionCount === null ? null : data.discussionCount > 0 ? 100 : 50;
 
-  return finalize(weighted([[closeScore, 0.4], [contributorScore, 0.4], [discussionScore, 0.2]], 0));
+  return {
+    score: finalize(weighted([[closeScore, 0.4], [contributorScore, 0.4], [discussionScore, 0.2]], 0)),
+    evidence: evidence([
+      `${plural(contributors, "person", "people")} in the last ${plural(data.commits.length, "commit")}`,
+      closeDays === null ? "issue close time unknown" : `issues close in ${formatDays(closeDays)}`,
+      data.hasDiscussions ? (data.discussionCount ? plural(data.discussionCount, "discussion") : "discussions on") : "no discussions",
+    ]),
+  };
 }

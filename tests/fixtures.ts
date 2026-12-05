@@ -20,6 +20,8 @@ function release(name: string, declared: string, declaredMajor: number, latestMa
     latestMinor: 0,
     declaredPublishedAt: iso(declaredAgeDays),
     lastPublishedAt: iso(lastPublishDaysAgo),
+    resolvedVersion: `${declaredMajor}.0.0`,
+    advisories: 0,
   };
 }
 
@@ -35,6 +37,7 @@ function base(): RepoData {
     forks: 0,
     primaryLanguage: null,
     license: null,
+    securityPolicyEnabled: null,
     isArchived: false,
     diskUsageKb: 0,
     hasDiscussions: false,

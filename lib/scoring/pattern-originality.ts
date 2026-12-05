@@ -1,3 +1,4 @@
+import { type GenreResult, evidence, plural } from "./evidence";
 import { extensionOf, isVendored, topLevelDirs } from "../files";
 import type { RepoData } from "../types";
 import { finalize, interpolate, weighted } from "./signals";
@@ -44,8 +45,8 @@ const OTHER_GENRE_DIRS = new Set([
  * untouched scaffold files plus template README text, the count of distinct file
  * extensions, and the share of unconventional top-level directories.
  */
-export function scorePatternOriginality(data: RepoData): number {
-  if (data.files.length === 0) return 0;
+export function scorePatternOriginality(data: RepoData): GenreResult {
+  if (data.files.length === 0) return { score: 0, evidence: "No files to measure" };
   const paths = data.files.map((f) => f.path);
   const pathSet = new Set(paths);
 
@@ -63,5 +64,13 @@ export function scorePatternOriginality(data: RepoData): number {
   const novel = dirs.filter((d) => COMMON_DIRS.has(d.toLowerCase()) === false).length;
   const noveltyScore = dirs.length === 0 ? null : interpolate(novel / dirs.length, [[0, 20], [0.5, 100]]);
 
-  return finalize(weighted([[boilerplateScore, 0.5], [extensionScore, 0.25], [noveltyScore, 0.25]], 0));
+  return {
+    score: finalize(weighted([[boilerplateScore, 0.5], [extensionScore, 0.25], [noveltyScore, 0.25]], 0)),
+    evidence: evidence([
+      readmeIsTemplate ? "Template README" : null,
+      scaffoldHits > 0 ? `${plural(scaffoldHits, "template file")} left in place` : "no template leftovers",
+      plural(extensions.size, "file type"),
+      dirs.length > 0 ? `${novel} of ${dirs.length} top folders unconventional` : null,
+    ]),
+  };
 }

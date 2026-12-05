@@ -19,6 +19,9 @@ import { MESSAGES, RateLimitError, rateLimitMessage } from "@/lib/errors";
 import { checkRateLimit, fetchRepoData, parseRepoInput, resetDataCachesForTest, parseVersion, publishedAtForSpec, rangeKind, selectManifest, selectTopDependencies, setRateSnapshotForTest } from "@/lib/github";
 import { GENRES, overallScore, scoreRepo, startOfUtcDay } from "@/lib/scoring";
 import { majorLag } from "@/lib/scoring/signals";
+import { EVIDENCE_MAX, evidence } from "@/lib/scoring/evidence";
+import { SECURITY_BASELINE, scoreSecurityPosture, securitySignals } from "@/lib/scoring/security-posture";
+import { commitsInWindow, resolveVersionForSpec } from "@/lib/github";
 import type { GenreId, GenreScore, RepoData } from "@/lib/types";
 import { FIXTURES, NOW, iso, noLockfileFixture, normalFixture, youngFixture, zeroDataFixture } from "./fixtures";
 
@@ -231,7 +234,7 @@ describe("archetype and verdict", () => {
   });
 
   const withScores = (scores: Partial<Record<GenreId, number>>, base = 50): GenreScore[] =>
-    GENRES.map((g) => ({ id: g.id, label: g.label, short: g.short, score: scores[g.id] ?? base }));
+    GENRES.map((g) => ({ id: g.id, label: g.label, short: g.short, score: scores[g.id] ?? base, evidence: "" }));
 
   it("picks from the highest and lowest genres, ignoring chaos factor", () => {
     expect(pickArchetype(withScores({ "hype-cycle": 95, "doc-gospel": 10, "chaos-factor": 100 }))).toEqual({
@@ -507,5 +510,169 @@ describe("card hash for permalinks", () => {
     expect(cardHash(a)).toMatch(/^[0-9a-f]{12}$/);
     const changed = { ...a, genres: a.genres.map((g) => (g.id === "heat" ? { ...g, score: g.score === 100 ? 99 : g.score + 1 } : g)) };
     expect(cardHash(changed)).not.toBe(cardHash(a));
+  });
+});
+
+
+describe("security posture", () => {
+  const strong = () => normalFixture();
+  const sec = (d: RepoData) => scoreSecurityPosture(d, NOW);
+  const withoutPolicy = (d: RepoData): RepoData => ({ ...d, securityPolicyEnabled: false, files: d.files.filter((f) => /SECURITY/i.test(f.path) === false) });
+  const withAdvisories = (d: RepoData, n: number): RepoData => ({
+    ...d,
+    dependencyReleases: d.dependencyReleases.map((r, i) => ({ ...r, advisories: i < n ? 2 : 0 })),
+    framework: d.framework ? { ...d.framework, advisories: n > d.dependencyReleases.length ? 1 : 0 } : null,
+  });
+
+  it("scores a repo with strong hygiene near the top", () => {
+    const r = sec(strong());
+    expect(r.score).toBeGreaterThanOrEqual(85);
+    // The full line would pass 69 characters, so it stops after the last whole part that fits.
+    expect(r.evidence).toBe("Security policy, update bot, code scanning, lockfile");
+  });
+
+  it("drops when the security policy is missing", () => {
+    const r = sec(withoutPolicy(strong()));
+    expect(r.score).toBe(50 - 5 + 12 + 10 + 8 + 5 + 5);
+    expect(r.score).toBeLessThan(sec(strong()).score);
+    expect(r.evidence.startsWith("No security policy")).toBe(true);
+  });
+
+  it("counts an organization-level policy reported by GitHub", () => {
+    const orgPolicy = { ...withoutPolicy(strong()), securityPolicyEnabled: true };
+    expect(sec(orgPolicy).score).toBe(sec(strong()).score);
+  });
+
+  it("drops for dependencies with known advisories and says so first", () => {
+    const clean = sec(withoutPolicy(strong()));
+    const two = sec(withAdvisories(withoutPolicy(strong()), 2));
+    expect(two.score).toBe(clean.score - 5 - 20);
+    expect(two.evidence.startsWith("2 dependencies with known advisories")).toBe(true);
+    // The advisory penalty is capped at 30.
+    const many: RepoData = {
+      ...withoutPolicy(strong()),
+      dependencyReleases: Array.from({ length: 6 }, (_, i) => ({ ...strong().dependencyReleases[0], name: `dep${i}`, advisories: 1 })),
+    };
+    expect(sec(many).score).toBe(clean.score - 5 - 30);
+  });
+
+  it("starts at a neutral 50, so a repo with no signals is not zero", () => {
+    expect(SECURITY_BASELINE).toBe(50);
+    const docsOnly: RepoData = { ...zeroDataFixture(), files: [{ path: "README.md", size: 4000 }], readme: "# list" };
+    const r = sec(docsOnly);
+    expect(r.score).toBe(45);
+    expect(r.evidence).toBe("No security policy");
+    expect(byIdScore(docsOnly, "security-posture")).toBe(45);
+  });
+
+  it("penalizes declared dependencies without a lockfile", () => {
+    const d = noLockfileFixture();
+    const s = securitySignals(d, NOW);
+    expect(s.hasDependencies).toBe(true);
+    expect(s.lockfile).toBe(false);
+    expect(sec(d).evidence).toContain("no lockfile");
+    expect(sec({ ...d, lockfile: { path: "poetry.lock", lastCommitAt: iso(20) } }).score).toBe(sec(d).score + 18 + 5);
+  });
+
+  it("recognizes workflow security scanners such as CodeQL and zizmor", () => {
+    const bare: RepoData = { ...zeroDataFixture(), workflows: [] };
+    for (const content of ["uses: github/codeql-action/analyze@v3", "run: uvx zizmor .", "uses: ossf/scorecard-action@v2"]) {
+      const d = { ...bare, workflows: [{ name: "ci.yml", content }] };
+      expect(securitySignals(d, NOW).scanning).toBe(true);
+    }
+    expect(securitySignals({ ...bare, workflows: [{ name: "ci.yml", content: "run: npm test" }] }, NOW).scanning).toBe(false);
+  });
+
+  it("skips the advisory signal when deps.dev did not answer", () => {
+    const unknown: RepoData = {
+      ...strong(),
+      dependencyReleases: strong().dependencyReleases.map((r) => ({ ...r, advisories: null })),
+      framework: strong().framework ? { ...strong().framework!, advisories: null } : null,
+    };
+    expect(securitySignals(unknown, NOW).advisoryChecked).toBe(0);
+    expect(sec(unknown).evidence).not.toContain("advisories");
+  });
+
+  it("reads advisories from deps.dev at the resolved version", async () => {
+    process.env.GITHUB_TOKEN = "test-token";
+    resetDataCachesForTest();
+    clearHttpCache();
+    const { installFetchMock } = await import("./github-mock");
+    const { calls } = installFetchMock({ depsDev: "ok", raw: "ok", avatar: "ok" });
+    const data = await fetchRepoData("mockorg", "widget-advisories", NOW);
+    const zod = data.dependencyReleases.find((r) => r.name === "zod");
+    expect(zod?.resolvedVersion).toBe("3.23.0");
+    expect(zod?.advisories).toBe(1);
+    expect(calls.some((c) => c.endsWith("/packages/zod/versions/3.23.0"))).toBe(true);
+    const r = scoreRepo(data, NOW).genres.find((g) => g.id === "security-posture");
+    expect(r?.evidence.startsWith("1 dependency with known advisories")).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
+
+function byIdScore(data: RepoData, id: GenreId): number {
+  return scoreRepo(data, NOW).genres.find((g) => g.id === id)?.score ?? -1;
+}
+
+describe("evidence lines", () => {
+  it("gives every genre a short, sentence case, plain evidence line on every fixture", () => {
+    for (const make of Object.values(FIXTURES)) {
+      for (const g of scoreRepo(make(), NOW).genres) {
+        expect(g.evidence.length).toBeGreaterThan(0);
+        expect(g.evidence.length).toBeLessThanOrEqual(EVIDENCE_MAX);
+        expect(g.evidence.length).toBeLessThan(70);
+        expect(g.evidence.charAt(0)).toBe(g.evidence.charAt(0).toUpperCase());
+        assertCopy(g.evidence);
+      }
+    }
+  });
+
+  it("describes the normal fixture factually", () => {
+    const ev = Object.fromEntries(scoreRepo(normalFixture(), NOW).genres.map((g) => [g.id, g.evidence]));
+    expect(ev.heat).toBe("Last push today, 50 commits in 30 days, PRs merge in 24 hours");
+    expect(ev["hype-cycle"]).toMatch(/^12k stars, /);
+    expect(ev["test-signal"]).toMatch(/^18 test files for \d+ source files, CI, coverage config$/);
+  });
+
+  it("keeps whole parts when cutting a long line", () => {
+    const line = evidence(["first part here", "a much longer second part that keeps going", "third part that cannot fit at all"]);
+    expect(line).toBe("First part here, a much longer second part that keeps going");
+    expect(evidence([null, false, ""])).toBe("No signals to measure");
+    const long = evidence(["word ".repeat(30)]);
+    expect(long.length).toBeLessThanOrEqual(EVIDENCE_MAX);
+    expect(long.endsWith(" ")).toBe(false);
+  });
+
+  it("marks not-scored and unavailable genres plainly", () => {
+    const r = scoreRepo({ ...normalFixture(), notScored: ["tooling-currency"] }, NOW);
+    expect(r.genres.find((g) => g.id === "tooling-currency")?.evidence).toBe("Not scored: its source data could not be fetched");
+  });
+});
+
+describe("version resolution for advisory lookups", () => {
+  const summary = {
+    latest: "4.1.0",
+    lastPublishedAt: iso(5),
+    versions: [["3.22.0", iso(400)], ["3.23.8", iso(200)], ["4.0.0", iso(100)], ["4.1.0", iso(5)]] as [string, string][],
+  };
+
+  it("picks a version deps.dev actually lists", () => {
+    expect(resolveVersionForSpec(summary, "^3.22.0", "npm")).toBe("3.23.8");
+    expect(resolveVersionForSpec(summary, "3.22.0", "npm")).toBe("3.22.0");
+    expect(resolveVersionForSpec(summary, "*", "npm")).toBe("4.1.0");
+    expect(resolveVersionForSpec(summary, ">=3", "npm")).toBe("4.1.0");
+    expect(resolveVersionForSpec(summary, "^9.0.0", "npm")).toBe("4.1.0");
+    const go = { latest: "v1.9.0", lastPublishedAt: iso(1), versions: [["v1.8.2", iso(50)], ["v1.9.0", iso(1)]] as [string, string][] };
+    expect(resolveVersionForSpec(go, "v1.8.2", "go")).toBe("v1.8.2");
+  });
+});
+
+describe("commit window", () => {
+  it("counts exactly when the sample reaches past 30 days, and extrapolates when it does not", () => {
+    expect(commitsInWindow(Array.from({ length: 30 }, (_, i) => iso(i * 3)), NOW)).toBe(11);
+    // 30 commits spanning 5.8 days: 30 * 30 / 5.8.
+    expect(commitsInWindow(Array.from({ length: 30 }, (_, i) => iso(i * 0.2)), NOW)).toBe(155);
+    expect(commitsInWindow([], NOW)).toBe(0);
+    expect(commitsInWindow(["garbage", iso(2)], NOW)).toBe(1);
   });
 });

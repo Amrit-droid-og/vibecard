@@ -1,11 +1,11 @@
 <table>
   <tr>
-    <td><img src="samples/expressjs-express.png" width="400" alt="VibeCard for expressjs/express: overall score 73, archetype The test bunker. Testing leads, security hygiene lags."></td>
-    <td><img src="samples/react-react.png" width="400" alt="VibeCard for react/react: overall score 74, archetype The cult classic. Originality leads, dependency freshness lags."></td>
+    <td><img src="samples/expressjs-express.png" width="400" alt="VibeCard for expressjs/express: overall score 77, archetype The test bunker. Testing leads, commit activity lags."></td>
+    <td><img src="samples/react-react.png" width="400" alt="VibeCard for react/react: overall score 75, archetype The cult classic. Originality leads, dependency freshness lags."></td>
   </tr>
   <tr>
-    <td><img src="samples/pallets-flask.png" width="400" alt="VibeCard for pallets/flask: overall score 74, archetype The test bunker. Testing leads, commit activity lags."></td>
-    <td><img src="samples/burntsushi-ripgrep.png" width="400" alt="VibeCard for BurntSushi/ripgrep: overall score 72, archetype The odd inventor. Originality leads, security hygiene lags."></td>
+    <td><img src="samples/pallets-flask.png" width="400" alt="VibeCard for pallets/flask: overall score 78, archetype The test bunker. Testing leads, commit activity lags."></td>
+    <td><img src="samples/burntsushi-ripgrep.png" width="400" alt="VibeCard for BurntSushi/ripgrep: overall score 74, archetype The odd inventor. Originality leads, code style lags."></td>
   </tr>
 </table>
 
@@ -43,3 +43,13 @@ npm run build
 ```
 
 To deploy on Vercel, import the repo and set `GITHUB_TOKEN` and both Turnstile keys in the project settings.
+
+## Badge and compare
+
+`GET /api/badge?repo=owner/repo` returns an SVG badge with the overall score out of 100 and the archetype. The score is red below 40, amber from 40 to 70 and green above 70. A bad repo parameter answers 400 and a missing repo answers 404 "Repo not found.", both as plain text. Badges are cached for an hour at the edge, or for a year when `&v=` matches the card hash. To show one in a README, paste this HTML, which GitHub renders in Markdown:
+
+```html
+<a href="https://your-host/card/owner/repo"><img src="https://your-host/api/badge?repo=owner/repo" alt="VibeCard score for owner/repo"></a>
+```
+
+`/compare?a=owner/repo&b=owner/repo` shows two repos side by side: overall scores, archetypes, an overlaid radar, and the difference and evidence for every genre. Both cards are computed on the server.

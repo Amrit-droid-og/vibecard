@@ -31,7 +31,7 @@ function slugFile(repo: string): string {
 function hashOf(meta: CardMeta): string {
   return cardHash({
     fullName: meta.repo,
-    genres: meta.genres.map(([id, score]) => ({ id: id as GenreId, label: "", short: "", score })),
+    genres: meta.genres.map(([id, score]) => ({ id: id as GenreId, score })),
     overall: meta.overall,
     archetype: meta.archetype,
     verdict: meta.verdict,

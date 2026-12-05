@@ -1,3 +1,4 @@
+import { type GenreResult, evidence, formatAgo, formatHours, plural } from "./evidence";
 import type { RepoData } from "../types";
 import { daysSince, finalize, interpolate, repoAgeDays, weighted } from "./signals";
 
@@ -7,7 +8,7 @@ import { daysSince, finalize, interpolate, repoAgeDays, weighted } from "./signa
  * last 30 merged PRs. A null merge time (the REST fallback cannot measure it) is left out
  * and the other two parts are reweighted.
  */
-export function scoreHeat(data: RepoData, nowMs: number): number {
+export function scoreHeat(data: RepoData, nowMs: number): GenreResult {
   const pushDays = daysSince(data.pushedAt, nowMs);
   const pushScore =
     pushDays === null ? 0 : interpolate(pushDays, [[1, 100], [7, 95], [30, 70], [90, 40], [365, 8], [730, 0]]);
@@ -23,5 +24,12 @@ export function scoreHeat(data: RepoData, nowMs: number): number {
   const mergeScore =
     mergeHours === null ? null : interpolate(mergeHours, [[2, 100], [24, 90], [72, 75], [168, 60], [720, 30], [2160, 0]]);
 
-  return finalize(weighted([[pushScore, 0.35], [commitScore, 0.4], [mergeScore, 0.25]], 0));
+  return {
+    score: finalize(weighted([[pushScore, 0.35], [commitScore, 0.4], [mergeScore, 0.25]], 0)),
+    evidence: evidence([
+      pushDays === null ? "No push recorded" : `last push ${formatAgo(pushDays)}`,
+      `${plural(commits30, "commit")} in 30 days`,
+      mergeHours === null ? null : `PRs merge in ${formatHours(mergeHours)}`,
+    ]),
+  };
 }

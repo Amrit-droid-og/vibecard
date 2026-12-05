@@ -20,7 +20,7 @@ fi
 if printf '%s\n' "$BODY" | grep -n '!'; then
   echo "commit-msg: exclamation mark in commit message"; exit 1
 fi
-if printf '%s\n' "$BODY" | grep -inE "\b(elevate|unleash|seamless(ly)?|empower|revolutionize|game-changer|supercharge|effortless|cutting-edge|robust|leverage|harness|delve|dive into|embark|journey|landscape|realm|tapestry|testament)\b"; then
+if printf '%s\n' "$BODY" | grep -inE "\b(elevate|unleash|seamless(ly)?|empower|revolutionize|game-changer|supercharge|effortless|cutting-edge|robust|leverage|harness|delve|dive into|embark|journey|landscape|realm|tapestry|testament|amazing|powerful|beautiful)\b"; then
   echo "commit-msg: banned marketing word in commit message"; exit 1
 fi
 exit 0
