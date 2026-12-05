@@ -7,6 +7,7 @@ import { cardVersion } from "@/lib/card-hash";
 import { NotFoundError, toUserError } from "@/lib/errors";
 import { parseRepoInput } from "@/lib/github";
 import { cardImagePath, cardImageUrl } from "@/lib/permalink";
+import { cardAltText } from "@/lib/share";
 import { siteUrl } from "@/lib/site";
 import type { ScoreResult } from "@/lib/types";
 
@@ -52,9 +53,12 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const repo = loaded.kind === "card" ? loaded.result.repo : s.repo;
   const name = `${owner}/${repo}`;
   const title = `${name} - VibeCard`;
-  const description = `Scores for ${name} across 12 genres, with an overall score, an archetype and a one-line verdict.`;
+  const r = loaded.kind === "card" ? loaded.result : null;
+  const description = r
+    ? `${name} scores ${r.overall}/100 across 20 genres. ${r.archetype}, ${r.origin?.label ?? "origin unknown"}. ${r.verdict}`
+    : `Scores for ${name} across 20 genres, with evidence, an origin estimate and concrete improvements.`;
   const image = cardImageUrl(owner, repo, loaded.kind === "card" ? loaded.version : null);
-  const alt = `VibeCard for ${name}: overall score, a radar chart of 12 genre scores, archetype and verdict.`;
+  const alt = r ? cardAltText(r) : `VibeCard for ${name}: overall score, a six pillar radar, 20 genre scores, archetype and origin estimate.`;
   const url = new URL(`/card/${owner}/${repo}`, siteUrl()).toString();
   return {
     metadataBase: siteUrl(),

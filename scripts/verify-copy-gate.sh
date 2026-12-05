@@ -23,7 +23,7 @@ echo "baseline: clean tree passes"
 # Each case: name, expected FAIL message, and a plant function run inside the copy.
 plant_emoji()     { printf 'export const planted = "launch \xf0\x9f\x9a\x80";\n' > components/ZzPlant.tsx; }
 plant_banned()    { printf 'export const planted = "A robust tool.";\n' > components/ZzPlant.tsx; }
-plant_forbidden() { printf 'export const planted = "Built with AI.";\n' > components/ZzPlant.tsx; }
+plant_forbidden() { printf 'export const planted = "Scored by an LLM.";\n' > components/ZzPlant.tsx; }
 plant_exclaim()   { printf 'export const planted = "Done%s";\n' '!' > components/ZzPlant.tsx; }
 plant_emdash()    { printf '\nScores per genre \xe2\x80\x94 plain text.\n' >> README.md; }
 plant_news()      { mkdir -p app/changelog && printf 'export default function Page() {\n  return null;\n}\n' > app/changelog/page.tsx; }

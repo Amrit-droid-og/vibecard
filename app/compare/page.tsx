@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
   const title = a && b ? `Compare ${a} and ${b} - VibeCard` : "Compare two repos - VibeCard";
   return {
     title,
-    description: "Two public GitHub repos side by side across 12 genres, with the evidence for each score.",
+    description: "Two public GitHub repos side by side across 20 genres, with origin estimates, the evidence for each score and the widest gaps.",
     robots: { index: false },
   };
 }
@@ -64,7 +64,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-5 pt-6 pb-20 sm:pt-10">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Compare two repos</h1>
-        <p className="text-sm text-zinc-400">Scores, archetypes and the evidence for each of the 12 genres, side by side.</p>
+        <p className="text-sm text-zinc-400">Scores, origin estimates and the evidence for each of the 20 standard genres, side by side. Heuristic estimates from public data.</p>
       </div>
 
       <form action="/compare" method="get" className="flex flex-col gap-3 sm:flex-row sm:items-start">

@@ -7,7 +7,7 @@
  * README alt text must state the same score, archetype and verdict.
  *
  * Live (when GITHUB_TOKEN is set): the real pipeline recomputes each repo's card for the
- * current UTC day and the hash must equal the sample's. Without a token this part is
+ * current UTC day from the full GraphQL data and the hash must equal the sample's. Without a token this part is
  * skipped and says so.
  *
  *   npx tsx scripts/verify-samples.ts
@@ -16,10 +16,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cardHash } from "../lib/card-hash";
-import { fetchRepoDataWithFallback } from "../lib/github";
+import { fetchRepoDataWithFallback, resetDataCachesForTest } from "../lib/github";
 import { readCardMeta, pngSize, type CardMeta } from "../lib/png-meta";
 import { scoreRepo, startOfUtcDay } from "../lib/scoring";
-import type { GenreId } from "../lib/types";
+import type { GenreId, RepoData } from "../lib/types";
 
 const ROOT = path.resolve(__dirname, "..");
 const SAMPLES = path.join(ROOT, "samples");
@@ -36,7 +36,30 @@ function hashOf(meta: CardMeta): string {
     archetype: meta.archetype,
     verdict: meta.verdict,
     notScored: meta.notScored as GenreId[],
+    depth: meta.depth,
+    origin: meta.origin ? { label: meta.origin } : null,
   });
+}
+
+/** README alt text for a sample; the same wording as cardAltText in lib/share.ts. */
+function sampleAlt(meta: CardMeta): string {
+  return `VibeCard for ${meta.repo}: overall score ${meta.overall} across ${meta.genres.length} genres, archetype ${meta.archetype}, ${meta.origin ?? "origin unknown"}. ${meta.verdict}`;
+}
+
+const LIVE_ATTEMPTS = 3;
+
+/**
+ * Live RepoData from the GraphQL path. The REST fallback reads less (no pull request
+ * reviews, fewer counts), so a card built from it differs; comparing a sample against it
+ * would report a false mismatch. Retries a slow GraphQL answer, then gives up with null.
+ */
+async function fullData(repo: string, asOf: number): Promise<RepoData | null> {
+  for (let i = 0; i < LIVE_ATTEMPTS; i++) {
+    resetDataCachesForTest();
+    const data = await fetchRepoDataWithFallback(repo, asOf);
+    if (data.unavailable === false && data.source === "graphql") return data;
+  }
+  return null;
 }
 
 async function main(): Promise<number> {
@@ -61,7 +84,8 @@ async function main(): Promise<number> {
     if (slugFile(meta.repo) !== file) failures.push(`${file}: holds the card for ${meta.repo}, expected file name ${slugFile(meta.repo)}`);
     if (hashOf(meta) !== meta.v) failures.push(`${file}: stored hash ${meta.v} does not match its stored facts`);
     if (meta.notScored.length > 0) failures.push(`${file}: card has genres not scored (${meta.notScored.join(", ")}), samples must be fully scored`);
-    const alt = `alt="VibeCard for ${meta.repo}: overall score ${meta.overall}, archetype ${meta.archetype}. ${meta.verdict}"`;
+    if (meta.depth !== "standard") failures.push(`${file}: samples must come from the keyless standard pass`);
+    const alt = `alt="${sampleAlt(meta)}"`;
     if (readme.includes(`samples/${file}`) === false) failures.push(`${file}: not referenced by the README`);
     else if (readme.includes(alt) === false) failures.push(`${file}: README alt text does not say ${alt}`);
     metas.push({ file, meta });
@@ -72,7 +96,11 @@ async function main(): Promise<number> {
     const asOf = startOfUtcDay(Date.now());
     for (const { file, meta } of metas) {
       try {
-        const data = await fetchRepoDataWithFallback(meta.repo, asOf);
+        const data = await fullData(meta.repo, asOf);
+        if (data === null) {
+          failures.push(`${file}: live check inconclusive, GitHub GraphQL did not answer in ${LIVE_ATTEMPTS} attempts; run again`);
+          continue;
+        }
         const live = cardHash(scoreRepo(data, asOf));
         if (live !== meta.v) failures.push(`${file}: live card hash is ${live}, sample has ${meta.v}; regenerate the sample`);
         else console.log(`${file}: matches the live card for ${new Date(asOf).toISOString().slice(0, 10)}`);

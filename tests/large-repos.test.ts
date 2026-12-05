@@ -90,7 +90,7 @@ for (const slug of REPOS) {
           expect(result.unavailable).toBe(true);
           expect(result.genres.every((g) => g.score === NOT_SCORED)).toBe(true);
           expect(result.overall).toBe(NOT_SCORED);
-          expect(result.notScored).toHaveLength(12);
+          expect(result.notScored).toHaveLength(20);
           expect(degradedLine(result.notScored)).toBe("Not scored: all genres");
           expect(result.verdict).toBe("GitHub request failed.");
           expect(result.degraded).toContain("GitHub REST 502");
@@ -107,6 +107,14 @@ describe("GraphQL node limit", () => {
     expect(data.source).toBe("rest");
     expect(data.degraded).toContain("GitHub GraphQL node limit exceeded");
     await expectValidCard({ ...scoreRepo(data, NOW), avatarDataUri: data.avatarDataUri });
+  });
+
+  it("still scores the card when the rate limit check times out", async () => {
+    installFetchMock({ depsDev: "ok", raw: "ok", avatar: "ok", rateLimit: "timeout" });
+    const data = await fetchRepoDataWithFallback("torvalds/linux", NOW);
+    expect(data.unavailable).toBe(false);
+    expect(data.source).toBe("graphql");
+    expect(scoreRepo(data, NOW).notScored).toEqual([]);
   });
 
   it("uses the GraphQL path when it answers", async () => {

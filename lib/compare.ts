@@ -74,7 +74,22 @@ export function compareSummary(a: ScoreResult, b: ScoreResult, c: Comparison): s
     c.overallDelta === 0
       ? `${a.fullName} and ${b.fullName} tie at ${a.overall} overall.`
       : `${c.overallDelta > 0 ? b.fullName : a.fullName} leads by ${Math.abs(c.overallDelta)} overall.`;
-  const genres = `${a.fullName} is ahead in ${c.aLeads} of 11 genres, ${b.fullName} in ${c.bLeads}.`;
+  const ranked = c.rows.filter((r) => r.neutral === false).length;
+  const genres = `${a.fullName} is ahead in ${c.aLeads} of ${ranked} genres, ${b.fullName} in ${c.bLeads}.`;
   const widest = c.widest ? ` The widest gap is ${c.widest.label.toLowerCase()}, ${Math.abs(c.widest.delta)} points.` : "";
   return `${lead} ${genres}${widest}`;
+}
+
+/** The ranked genres with the widest gaps, widest first; ties and not-scored genres left out. */
+export function topGaps(c: Comparison, n = 3): CompareRow[] {
+  return c.rows
+    .filter((r) => r.neutral === false && r.notScoredA === false && r.notScoredB === false && r.delta !== 0)
+    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || x.label.localeCompare(y.label))
+    .slice(0, n);
+}
+
+/** One plain line per gap: which repo leads and by how much. */
+export function gapLine(a: ScoreResult, b: ScoreResult, r: CompareRow): string {
+  const leader = r.delta > 0 ? b.fullName : a.fullName;
+  return `${r.label}: ${leader} leads by ${Math.abs(r.delta)}`;
 }

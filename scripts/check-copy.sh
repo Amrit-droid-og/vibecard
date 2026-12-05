@@ -7,26 +7,31 @@ FAIL=0
 # Files whose strings reach a user: pages, meta tag definitions (app/layout.tsx and
 # app/card/[owner]/[repo]/page.tsx live under app/), components, card copy, error copy.
 # lib/scoring holds the per-genre evidence lines; lib/badge.ts draws the README badge and
-# lib/share.ts builds the README snippet visitors copy.
-UI="app components lib/render.tsx lib/site.ts lib/errors.ts lib/archetype.ts lib/scoring lib/badge.ts lib/share.ts README.md"
+# lib/share.ts builds the README snippet visitors copy. lib/genres.ts, lib/byok,
+# lib/improvement-prompt.ts and lib/export.ts hold copy shown or copied in the UI.
+# lib/copy-rules.ts and lib/origin-markers.ts list restricted terms in order to filter or
+# detect them; they are internal and stay out of the scan.
+UI="app components lib/render.tsx lib/site.ts lib/errors.ts lib/archetype.ts lib/scoring lib/badge.ts lib/share.ts lib/genres.ts lib/byok lib/compare.ts lib/improvement-prompt.ts lib/export.ts README.md"
 
 if grep -rInP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}]' $TARGETS; then
   echo "FAIL: emoji found"; FAIL=1
 fi
 
-if grep -rIniE '\b(elevate|unleash|seamless(ly)?|empower|revolutionize|game-changer|supercharge|effortless|cutting-edge|robust|leverage|harness|delve|embark|journey|landscape|realm|tapestry|testament|amazing|powerful|beautiful)\b' $TARGETS; then
+# lib/copy-rules.ts lists the banned words in order to filter model output; it is excluded by name.
+if grep -rIniE --exclude=copy-rules.ts '\b(elevate|unleash|seamless(ly)?|empower|revolutionize|game-changer|supercharge|effortless|cutting-edge|robust|leverage|harness|delve|embark|journey|landscape|realm|tapestry|testament|amazing|powerful|beautiful)\b' $TARGETS; then
   echo "FAIL: banned marketing word"; FAIL=1
 fi
 
-if grep -rIniE "(dive into|unlock the power|take it to the next level|say goodbye to|look no further|in today's fast-paced)" $TARGETS; then
+if grep -rIniE --exclude=copy-rules.ts "(dive into|unlock the power|take it to the next level|say goodbye to|look no further|in today's fast-paced)" $TARGETS; then
   echo "FAIL: banned marketing phrase"; FAIL=1
 fi
 
-if grep -rIniE '\b(AI|A\.I\.|LLM|GPT|Claude|Copilot|agent|prompt|vibe coding|machine learning|neural)\b' $UI; then
+# AI, BYOK, vibe-coded and prompt are product terms (CLAUDE.md rule 1) and are allowed.
+if grep -rIniE '(\bA\.I\.|\b(LLM|GPT|Claude|Copilot|agent|vibe coding|machine learning|neural)\b)' $UI; then
   echo "FAIL: forbidden reference in user-visible surface"; FAIL=1
 fi
 
-if grep -iE '"description"' package.json | grep -iE '\b(AI|A\.I\.|LLM|GPT|Claude|Copilot|agent|prompt|vibe coding|machine learning|neural)\b'; then
+if grep -iE '"description"' package.json | grep -iE '(\bA\.I\.|\b(LLM|GPT|Claude|Copilot|agent|vibe coding|machine learning|neural)\b)'; then
   echo "FAIL: forbidden reference in package.json description"; FAIL=1
 fi
 
@@ -48,7 +53,11 @@ if [ -n "$NEWS_HITS" ]; then
   echo "$NEWS_HITS"
   echo "FAIL: news surface found"; FAIL=1
 fi
-if grep -rIniE "(what's new|whats new|changelog|release notes|announcement|latest news|newsletter)" $UI; then
+# CHANGELOG in capitals is a file name in an analyzed repo (API stability reads it), not a
+# section of this product, so that exact token is removed before the check. Any other
+# spelling, such as a Changelog heading, still fails.
+NEWS_RE="(what's new|whats new|changelog|release notes|announcement|latest news|newsletter)"
+if grep -rIniE "$NEWS_RE" $UI | sed 's/CHANGELOG//g' | grep -iE "$NEWS_RE"; then
   echo "FAIL: news surface found"; FAIL=1
 fi
 

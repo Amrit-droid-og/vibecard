@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { type Comparison, formatDelta } from "@/lib/compare";
-import { scoreColor } from "@/lib/score-color";
+import { type Comparison, formatDelta, gapLine, topGaps } from "@/lib/compare";
+import { pillarScores } from "@/lib/genres";
+import { ORIGIN_STYLE, scoreColor } from "@/lib/score-color";
 import { permalinkPath } from "@/lib/share";
 import type { ScoreResult } from "@/lib/types";
 import { InteractiveRadar } from "./InteractiveRadar";
@@ -29,6 +30,22 @@ function Side({ r, color, tag }: { r: ScoreResult; color: string; tag: string })
       </div>
       <p className="text-base font-medium text-white">{r.archetype}</p>
       <p className="text-sm text-zinc-400">{r.verdict}</p>
+      {r.origin ? (
+        <div className="flex flex-col gap-1">
+          <span className={`self-start rounded-full border px-2.5 py-0.5 text-xs font-medium ${ORIGIN_STYLE[r.origin.label]}`}>{r.origin.label}</span>
+          <span className="text-xs text-zinc-500">{r.origin.reason}</span>
+        </div>
+      ) : null}
+      {r.tips.length > 0 ? (
+        <div className="mt-2 flex flex-col gap-1 border-t border-white/5 pt-3">
+          <span className="text-xs text-zinc-500">Top improvements</span>
+          {r.tips.slice(0, 3).map((t) => (
+            <span key={t.genre} className="text-xs text-zinc-300">
+              {t.label} at {t.score}, about <span className="text-emerald-300">+{t.overallGain} overall</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -41,7 +58,12 @@ function deltaColor(delta: number, neutral: boolean): string {
 /** Overlay radar and per-genre deltas for two cards computed on the server. */
 export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: ScoreResult; comparison: Comparison; summary: string }) {
   const [active, setActive] = useState<number | null>(null);
+  const [pillar, setPillar] = useState<number | null>(null);
   const row = active === null ? null : comparison.rows[active];
+  const pa = pillarScores(a.genres);
+  const pb = pillarScores(b.genres);
+  const activePillar = pillar === null ? null : { label: pa[pillar].label, a: pa[pillar].score, b: pb[pillar].score };
+  const gaps = topGaps(comparison);
   return (
     <div className="fade-in flex flex-col gap-8">
       <div className="flex flex-col gap-4 sm:flex-row">
@@ -49,20 +71,34 @@ export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: 
         <Side r={b} color={COLOR_B} tag="Repo B" />
       </div>
       <p className="text-sm text-zinc-300">{summary}</p>
+      {gaps.length > 0 ? (
+        <ul className="flex flex-wrap gap-2 text-xs" aria-label="Widest gaps">
+          {gaps.map((g) => (
+            <li key={g.id} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-zinc-300">
+              {gapLine(a, b, g)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/5 bg-white/[0.02] p-4 lg:sticky lg:top-6 lg:self-start">
           <InteractiveRadar
-            labels={comparison.rows.map((r) => r.short)}
+            labels={pa.map((p) => p.label)}
             series={[
-              { name: a.fullName, scores: comparison.rows.map((r) => r.a), color: COLOR_A },
-              { name: b.fullName, scores: comparison.rows.map((r) => r.b), color: COLOR_B },
+              { name: a.fullName, scores: pa.map((p) => p.score ?? 0), color: COLOR_A },
+              { name: b.fullName, scores: pb.map((p) => p.score ?? 0), color: COLOR_B },
             ]}
-            active={active}
-            onActive={setActive}
+            active={pillar}
+            onActive={setPillar}
           />
           <div className="flex min-h-[64px] w-full flex-col items-center justify-center gap-1 text-center text-xs" aria-live="polite">
-            {row ? (
+            {activePillar ? (
+              <p className="text-sm text-zinc-200">
+                {activePillar.label} pillar: <span style={{ color: COLOR_A }}>{activePillar.a ?? "n/a"}</span> and{" "}
+                <span style={{ color: COLOR_B }}>{activePillar.b ?? "n/a"}</span>
+              </p>
+            ) : row ? (
               <>
                 <p className="text-sm text-zinc-200">
                   {row.label}: <span style={{ color: COLOR_A }}>{row.a}</span> and <span style={{ color: COLOR_B }}>{row.b}</span>
@@ -75,7 +111,7 @@ export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: 
                 </p>
               </>
             ) : (
-              <p className="text-zinc-500">Point at an axis or a row to compare the evidence.</p>
+              <p className="text-zinc-500">Six pillars, each the mean of its genres. Point at a row to compare the evidence.</p>
             )}
           </div>
         </div>

@@ -15,6 +15,8 @@ export interface MockPlan {
   avatar: HostMode;
   graphql?: GraphqlMode;
   rest?: RestMode;
+  /** GET /rate_limit; "timeout" throws as a slow network would. */
+  rateLimit?: "ok" | "timeout";
 }
 
 const DAY = 86_400_000;
@@ -136,6 +138,7 @@ export function installFetchMock(plan: MockPlan): { calls: string[] } {
     if (u.hostname === "api.github.com") {
       const rl = { "x-ratelimit-limit": "5000", "x-ratelimit-remaining": "4999", "x-ratelimit-reset": "9999999999" };
       if (u.pathname === "/rate_limit") {
+        if (plan.rateLimit === "timeout") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
         const r = { limit: 5000, remaining: 4999, reset: 9999999999 };
         return json({ resources: { core: r, graphql: r } });
       }

@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cardHash } from "@/lib/card-hash";
+import { ACCURACY_NOTE, depthNote } from "@/lib/export";
+import { DEEP_GENRE_IDS, GENRE_INFO } from "@/lib/genres";
 import { scoreRepo } from "@/lib/scoring";
 import type { CardInput } from "@/lib/types";
 import { NOW, normalFixture } from "./fixtures";
@@ -66,6 +68,18 @@ for (const state of STATES) {
       expect(img?.[1]).toMatch(/^\/api\/card\?repo=pallets\/flask&amp;v=[0-9a-f]{12}$/);
       // The per-genre list comes from the server too, so nothing waits on a client call.
       expect(html).toContain("Pattern originality");
+      const card = cardFor("pallets/flask");
+      const text = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+      for (const g of card.genres) expect(text).toContain(g.label);
+      for (const id of DEEP_GENRE_IDS) expect(text).toContain(GENRE_INFO[id].label);
+      expect(text.match(/ deep pass /g)?.length ?? 0).toBeGreaterThanOrEqual(12);
+      expect(text).toContain(card.origin?.label ?? "missing origin");
+      expect(text).toContain(depthNote("standard"));
+      expect(text).toContain(ACCURACY_NOTE);
+      expect(text).toContain("Copy improvement prompt");
+      expect(text).toContain("Deep pass with your own AI key");
+      // The key field only appears once the visitor opens the panel.
+      expect(html).not.toContain('type="password"');
       expect(html.toLowerCase()).not.toContain("turnstile");
       expect(fetchSpy).not.toHaveBeenCalled();
 
@@ -76,6 +90,8 @@ for (const state of STATES) {
       expect(String(og.images[0].url)).toBe(absolute);
       expect(og.images[0]).toMatchObject({ width: 1200, height: 1200, type: "image/png" });
       expect(tw.card).toBe("summary_large_image");
+      expect(meta.description).toContain("20 genres");
+      expect(meta.description).toContain(card.origin?.label ?? "missing origin");
       expect(String(tw.images[0].url)).toBe(absolute);
       expect(fetchSpy).not.toHaveBeenCalled();
     });

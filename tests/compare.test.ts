@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareCards, compareSummary, formatDelta } from "@/lib/compare";
+import { compareCards, compareSummary, formatDelta, gapLine, topGaps } from "@/lib/compare";
 import { NotFoundError } from "@/lib/errors";
 import { scoreRepo } from "@/lib/scoring";
 import { badgeMarkdown, comparePath } from "@/lib/share";
@@ -50,8 +50,8 @@ describe("compareCards", () => {
   const b = cardFor("acme/widget");
   const c = compareCards(a, b);
 
-  it("lines up all 12 genres with deltas and both evidence lines", () => {
-    expect(c.rows).toHaveLength(12);
+  it("lines up all 20 standard genres with deltas and both evidence lines", () => {
+    expect(c.rows).toHaveLength(20);
     for (const r of c.rows) {
       expect(r.delta).toBe(r.b - r.a);
       expect(r.evidenceA.length).toBeGreaterThan(0);
@@ -61,8 +61,8 @@ describe("compareCards", () => {
     expect(c.rows.find((r) => r.id === "chaos-factor")?.neutral).toBe(true);
   });
 
-  it("counts leads over the 11 ranked genres and finds the widest gap", () => {
-    expect(c.aLeads + c.bLeads).toBeLessThanOrEqual(11);
+  it("counts leads over the 19 ranked genres and finds the widest gap", () => {
+    expect(c.aLeads + c.bLeads).toBeLessThanOrEqual(19);
     const ranked = c.rows.filter((r) => r.neutral === false);
     expect(c.widest).not.toBeNull();
     expect(Math.abs(c.widest?.delta ?? 0)).toBe(Math.max(...ranked.map((r) => Math.abs(r.delta))));
@@ -74,7 +74,7 @@ describe("compareCards", () => {
     expect(same.aLeads).toBe(0);
     expect(same.bLeads).toBe(0);
     expect(same.widest).toBeNull();
-    expect(compareSummary(b, b, same)).toBe(`acme/widget and acme/widget tie at ${b.overall} overall. acme/widget is ahead in 0 of 11 genres, acme/widget in 0.`);
+    expect(compareSummary(b, b, same)).toBe(`acme/widget and acme/widget tie at ${b.overall} overall. acme/widget is ahead in 0 of 19 genres, acme/widget in 0.`);
   });
 
   it("formats deltas with a sign and no dashes", () => {
@@ -83,11 +83,19 @@ describe("compareCards", () => {
     expect(formatDelta(0)).toBe("0");
   });
 
+  it("lists the widest gaps first, leaving out chaos factor and ties", () => {
+    const gaps = topGaps(c, 5);
+    for (let i = 1; i < gaps.length; i++) expect(Math.abs(gaps[i - 1].delta)).toBeGreaterThanOrEqual(Math.abs(gaps[i].delta));
+    expect(gaps.some((g) => g.neutral || g.delta === 0)).toBe(false);
+    expect(topGaps(compareCards(b, b))).toEqual([]);
+    if (gaps[0]) expect(gapLine(a, b, gaps[0])).toMatch(/^[A-Z].+ leads by \d+$/);
+  });
+
   it("keeps not-scored genres out of the leads", () => {
     const partial = { ...b, notScored: ["security-posture" as const] };
     const p = compareCards(a, partial);
     expect(p.rows.find((r) => r.id === "security-posture")?.notScoredB).toBe(true);
-    expect(p.aLeads + p.bLeads).toBeLessThanOrEqual(10);
+    expect(p.aLeads + p.bLeads).toBeLessThanOrEqual(18);
   });
 });
 
@@ -107,6 +115,11 @@ describe("/compare page", () => {
       expect(t).toContain(g.evidence);
     }
     expect(t).toContain(formatDelta(b.overall - a.overall));
+    expect(t).toContain(b.origin?.label ?? "missing origin");
+    expect(t).toContain(b.origin?.reason ?? "missing reason");
+    if (a.tips.length + b.tips.length > 0) expect(t).toContain("Top improvements");
+    const c = compareCards(a, b);
+    for (const g of topGaps(c)) expect(t).toContain(gapLine(a, b, g));
     // Two shapes on one radar.
     expect(html.match(/class="radar-shape"/g)).toHaveLength(2);
     expect(html).toContain(`href="/card/acme/widget"`);
@@ -142,7 +155,7 @@ describe("/compare page", () => {
   it("keeps visible copy within the rules", async () => {
     const t = text(await render({ a: "young/app", b: "acme/widget" }));
     expect(t).not.toMatch(/[!–—]/);
-    expect(t).not.toMatch(/\b(AI|LLM|GPT|Claude|Copilot|agent|prompt|neural)\b/i);
+    expect(t).not.toMatch(/(\bA\.I\.|\b(LLM|GPT|Claude|Copilot|agent|vibe coding|machine learning|neural)\b)/i);
     expect(t).not.toMatch(/\b(robust|seamless|powerful|amazing|beautiful|leverage)\b/i);
   });
 

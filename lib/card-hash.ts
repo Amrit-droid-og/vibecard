@@ -1,6 +1,7 @@
 /**
  * Short content hash of a card. It covers what the card shows: repo name, per-genre
- * scores, overall, archetype, verdict and the not-scored list. Permalinks put it in the
+ * scores, overall, archetype, verdict, the not-scored list, the analysis depth and the
+ * origin label. Permalinks put it in the
  * image URL (?v=...), so the URL changes only when the card content changes and a
  * matching URL can be cached as immutable.
  */
@@ -12,6 +13,8 @@ export const CARD_HASH_LENGTH = 12;
 
 export interface HashInput extends Pick<ScoreResult, "fullName" | "overall" | "archetype" | "verdict" | "notScored"> {
   genres: Pick<GenreScore, "id" | "score">[];
+  depth?: ScoreResult["depth"];
+  origin?: { label: string } | null;
 }
 
 export function cardHash(r: HashInput): string {
@@ -22,6 +25,8 @@ export function cardHash(r: HashInput): string {
     archetype: r.archetype,
     verdict: r.verdict,
     notScored: r.notScored ?? [],
+    depth: r.depth ?? "standard",
+    origin: r.origin?.label ?? null,
   });
   return createHash("sha256").update(payload).digest("hex").slice(0, CARD_HASH_LENGTH);
 }

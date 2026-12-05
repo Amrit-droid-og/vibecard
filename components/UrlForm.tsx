@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MESSAGES } from "@/lib/errors";
 import { cardImagePath } from "@/lib/permalink";
-import { TURNSTILE_SITE_KEY, readScoreResponse } from "@/lib/score-client";
+import { readScoreResponse } from "@/lib/score-client";
 import { SAMPLE_REPOS, permalinkPath } from "@/lib/share";
 import type { ScoreResult } from "@/lib/types";
+import { useTurnstile } from "./useTurnstile";
 import { VibeCardPreview } from "./VibeCardPreview";
 
 type State =
@@ -14,58 +15,6 @@ type State =
   | { kind: "loading"; repo: string; startedAt: number }
   | { kind: "error"; message: string }
   | { kind: "done"; result: ScoreResult; v: string | null };
-
-interface TurnstileApi {
-  render: (el: HTMLElement, opts: Record<string, unknown>) => string;
-  reset: (id: string) => void;
-}
-
-const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
-/**
- * Turnstile widget, rendered only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set at build time.
- * The script loads only in that case, so a default build has no outside scripts.
- */
-function useTurnstile(onToken: (token: string | null) => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  const widgetId = useRef<string | null>(null);
-  const enabled = TURNSTILE_SITE_KEY.length > 0;
-
-  useEffect(() => {
-    if (enabled === false) return;
-    const mount = () => {
-      const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
-      if (api === undefined || ref.current === null || widgetId.current !== null) return;
-      widgetId.current = api.render(ref.current, {
-        sitekey: TURNSTILE_SITE_KEY,
-        theme: "dark",
-        callback: (token: string) => onToken(token),
-        "expired-callback": () => onToken(null),
-        "error-callback": () => onToken(null),
-      });
-    };
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT}"]`);
-    if (existing) {
-      mount();
-      existing.addEventListener("load", mount);
-      return () => existing.removeEventListener("load", mount);
-    }
-    const script = document.createElement("script");
-    script.src = TURNSTILE_SCRIPT;
-    script.async = true;
-    script.addEventListener("load", mount);
-    document.head.appendChild(script);
-    return () => script.removeEventListener("load", mount);
-  }, [enabled, onToken]);
-
-  const reset = () => {
-    const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
-    if (api && widgetId.current !== null) api.reset(widgetId.current);
-    onToken(null);
-  };
-
-  return { enabled, ref, reset };
-}
 
 /** Seconds since startedAt, ticking once a second while mounted. */
 function useElapsed(startedAt: number): number {
@@ -91,7 +40,7 @@ function Progress({ repo, startedAt }: { repo: string; startedAt: number }) {
       </div>
       <p className="text-xs text-zinc-500">
         {elapsed < 8
-          ? "Fetching metadata, the file tree, the README and dependency releases, then scoring 12 genres."
+          ? "Fetching metadata, the file tree, the README and dependency releases, then scoring 20 genres."
           : "Large repos take longer. Most finish within 20 seconds."}
       </p>
     </div>

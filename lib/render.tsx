@@ -20,7 +20,7 @@ import { RadarChart, radarPoint } from "@/components/RadarChart";
 import { cardHash } from "./card-hash";
 import { cardMeta, embedCardMeta } from "./png-meta";
 import { scoreColor } from "./score-color";
-import { GENRES } from "./scoring";
+import { GENRE_INFO, STANDARD_GENRE_IDS, pillarScores, type Depth } from "./genres";
 import type { CardInput, GenreId } from "./types";
 
 export const CARD_SIZE = 1200;
@@ -34,10 +34,18 @@ const BOLD = 700;
 const REGULAR = 400;
 export const FOOTER_TEXT = "vibecard.dev";
 
-const RADAR_SIZE = 540;
-const RADAR_BOX_W = 1080;
-const RADAR_BOX_H = 690;
-const LABEL_OFFSET = 34;
+const RADAR_SIZE = 340;
+const RADAR_BOX_W = 470;
+const RADAR_BOX_H = 540;
+const LABEL_OFFSET = 24;
+
+/** Footer notes on every card: the accuracy caution and the depth note, short versions. */
+export const CARD_ACCURACY_NOTE = "Heuristic estimates from public repo data. Scores and origin may be inaccurate.";
+export function cardDepthNote(depth: Depth): string {
+  return depth === "deep"
+    ? "Deep pass, 32 genres. 12 code-level genres scored by an AI model."
+    : "Standard pass, 20 genres. A deep pass can move scores up or down.";
+}
 
 export { scoreColor };
 
@@ -57,9 +65,9 @@ export const DEGRADED_PREFIX = "Not scored: ";
  */
 export function degradedLine(notScored: GenreId[]): string | null {
   if (notScored.length === 0) return null;
-  const core = GENRES.filter((g) => g.id !== "chaos-factor");
-  if (core.every((g) => notScored.includes(g.id))) return `${DEGRADED_PREFIX}all genres`;
-  const labels = notScored.map((id) => (GENRES.find((g) => g.id === id)?.label ?? id).toLowerCase());
+  const core = STANDARD_GENRE_IDS.filter((id) => id !== "chaos-factor");
+  if (core.every((id) => notScored.includes(id))) return `${DEGRADED_PREFIX}all genres`;
+  const labels = notScored.map((id) => (GENRE_INFO[id]?.label ?? id).toLowerCase());
   let line = "";
   for (const label of labels) {
     const next = line === "" ? `${DEGRADED_PREFIX}${label}` : `${line}, ${label}`;
@@ -118,29 +126,50 @@ export function Avatar({ src, initial }: { src: string | null; initial: string }
   );
 }
 
-function AxisLabel({ x, y, align, name, score, accent }: { x: number; y: number; align: "left" | "right" | "center"; name: string; score: number; accent: boolean }) {
-  const width = 190;
+function AxisLabel({ x, y, align, name, score }: { x: number; y: number; align: "left" | "right" | "center"; name: string; score: number | null }) {
+  const width = 150;
   const left = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
   const items = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
   return (
-    <div style={{ ...col, position: "absolute", left, top: y - 27, width, alignItems: items }}>
-      <div style={{ display: "flex", fontSize: 20, fontWeight: REGULAR, color: accent ? "#fbbf24" : "#a1a1aa", lineHeight: 1.1 }}>{name}</div>
-      <div style={{ display: "flex", fontSize: 28, fontWeight: BOLD, color: "#f4f4f5", lineHeight: 1.1 }}>{String(score)}</div>
+    <div style={{ ...col, position: "absolute", left, top: y - 25, width, alignItems: items }}>
+      <div style={{ display: "flex", fontSize: 19, fontWeight: REGULAR, color: "#a1a1aa", lineHeight: 1.1 }}>{name}</div>
+      <div style={{ display: "flex", fontSize: 27, fontWeight: BOLD, color: score === null ? "#71717a" : "#f4f4f5", lineHeight: 1.1 }}>{score === null ? "n/a" : String(score)}</div>
     </div>
   );
+}
+
+function Pill({ text, border, bg, color }: { text: string; border: string; bg: string; color: string }) {
+  return (
+    <div style={{ display: "flex", fontSize: 26, fontWeight: BOLD, padding: "8px 24px", borderRadius: 999, border: `2px solid ${border}`, backgroundColor: bg, color, marginRight: 14 }}>
+      {text}
+    </div>
+  );
+}
+
+/** Origin pill colors: amber for vibe-coded, teal for made by people. */
+export function originColors(label: string): { border: string; bg: string; color: string } {
+  return label === "Vibe-coded"
+    ? { border: "#f59e0b", bg: "rgba(245, 158, 11, 0.16)", color: "#fde68a" }
+    : { border: "#14b8a6", bg: "rgba(20, 184, 166, 0.16)", color: "#99f6e4" };
 }
 
 /** The card element tree. Exported so tests can walk it. */
 export function VibeCard({ input }: { input: CardInput }): ReactElement {
   const owner = cardText(input.owner, 40);
   const repo = cardText(input.repo, 30);
-  const scores = input.genres.map((g) => g.score);
-  const count = scores.length;
-  const chaosIndex = input.genres.findIndex((g) => g.id === "chaos-factor");
+  const depth: Depth = input.depth ?? "standard";
+  const pillars = pillarScores(input.genres);
+  const radarScores = pillars.map((p) => p.score ?? 0);
   const offsetX = (RADAR_BOX_W - RADAR_SIZE) / 2;
   const offsetY = (RADAR_BOX_H - RADAR_SIZE) / 2;
   const center = RADAR_SIZE / 2;
   const notScoredLine = degradedLine(input.notScored ?? []);
+  const notScored = new Set(input.notScored ?? []);
+  const perColumn = Math.ceil(input.genres.length / 2);
+  const columns = [input.genres.slice(0, perColumn), input.genres.slice(perColumn)];
+  const dense = input.genres.length > 20;
+  const rowH = dense ? 34 : 50;
+  const rowFont = dense ? 19 : 22;
 
   return (
     <div
@@ -148,7 +177,7 @@ export function VibeCard({ input }: { input: CardInput }): ReactElement {
         ...col,
         width: CARD_SIZE,
         height: CARD_SIZE,
-        padding: "56px 60px 44px 60px",
+        padding: "52px 60px 36px 60px",
         backgroundImage: "linear-gradient(160deg, #0a0a0f 0%, #1a1a2e 100%)",
         color: "#f4f4f5",
         fontFamily: FONT_NAME,
@@ -159,60 +188,69 @@ export function VibeCard({ input }: { input: CardInput }): ReactElement {
       <div style={{ ...row, justifyContent: "space-between", width: "100%" }}>
         <div style={{ ...row }}>
           <Avatar src={input.avatarDataUri} initial={(owner[0] ?? "V").toUpperCase()} />
-          <div style={{ ...col, marginLeft: 28 }}>
-            <div style={{ display: "flex", fontSize: 26, fontWeight: REGULAR, color: "#a1a1aa" }}>{owner}</div>
-            <div style={{ display: "flex", fontSize: 54, fontWeight: BOLD, color: "#ffffff", lineHeight: 1.1 }}>{repo}</div>
+          <div style={{ ...col, marginLeft: 26 }}>
+            <div style={{ display: "flex", fontSize: 24, fontWeight: REGULAR, color: "#a1a1aa" }}>{owner}</div>
+            <div style={{ display: "flex", fontSize: 50, fontWeight: BOLD, color: "#ffffff", lineHeight: 1.1 }}>{repo}</div>
           </div>
         </div>
         <div style={{ ...col, alignItems: "flex-end" }}>
-          <div style={{ display: "flex", fontSize: 112, fontWeight: BOLD, color: scoreColor(input.overall), lineHeight: 1 }}>{String(input.overall)}</div>
-          <div style={{ display: "flex", fontSize: 20, fontWeight: REGULAR, color: "#a1a1aa", marginTop: 4 }}>overall score</div>
+          <div style={{ display: "flex", fontSize: 100, fontWeight: BOLD, color: input.unavailable ? "#a1a1aa" : scoreColor(input.overall), lineHeight: 1 }}>{String(input.overall)}</div>
+          <div style={{ display: "flex", fontSize: 19, fontWeight: REGULAR, color: "#a1a1aa", marginTop: 4 }}>
+            {`overall, ${input.genres.length} genres`}
+          </div>
         </div>
       </div>
 
-      <div style={{ display: "flex", position: "relative", width: RADAR_BOX_W, height: RADAR_BOX_H }}>
-        <div style={{ display: "flex", position: "absolute", left: offsetX, top: offsetY, width: RADAR_SIZE, height: RADAR_SIZE }}>
-          <RadarChart scores={scores} size={RADAR_SIZE} highlight={chaosIndex >= 0 ? [chaosIndex] : []} />
+      <div style={{ ...col, width: "100%" }}>
+        <div style={{ ...row }}>
+          <Pill text={cardText(input.archetype, 30)} border="#7c3aed" bg="rgba(124, 58, 237, 0.22)" color="#ede9fe" />
+          {input.origin ? <Pill text={input.origin.label} {...originColors(input.origin.label)} /> : null}
         </div>
-        {input.genres.map((g, i) => {
-          const p = radarPoint(i, 100, RADAR_SIZE, count, LABEL_OFFSET);
-          const dx = p.x - center;
-          const align = Math.abs(dx) < 20 ? "center" : dx < 0 ? "right" : "left";
-          const nudge = align === "center" ? 0 : dx < 0 ? -6 : 6;
-          return (
-            <AxisLabel
-              key={g.id}
-              x={offsetX + p.x + nudge}
-              y={offsetY + p.y}
-              align={align}
-              name={g.short}
-              score={g.score}
-              accent={g.id === "chaos-factor"}
-            />
-          );
-        })}
+        <div style={{ display: "flex", fontSize: 28, fontWeight: REGULAR, color: "#d4d4d8", marginTop: 16 }}>{cardText(input.verdict, 60)}</div>
       </div>
 
-      <div style={{ ...col, alignItems: "center", width: "100%" }}>
-        <div
-          style={{
-            display: "flex",
-            fontSize: 34,
-            fontWeight: BOLD,
-            padding: "12px 34px",
-            borderRadius: 999,
-            border: "2px solid #7c3aed",
-            backgroundColor: "rgba(124, 58, 237, 0.22)",
-            color: "#ede9fe",
-          }}
-        >
-          {cardText(input.archetype, 40)}
+      <div style={{ ...row, width: "100%", alignItems: "flex-start", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", position: "relative", width: RADAR_BOX_W, height: RADAR_BOX_H }}>
+          <div style={{ display: "flex", position: "absolute", left: offsetX, top: offsetY, width: RADAR_SIZE, height: RADAR_SIZE }}>
+            <RadarChart scores={radarScores} size={RADAR_SIZE} />
+          </div>
+          {pillars.map((p, i) => {
+            const pt = radarPoint(i, 100, RADAR_SIZE, pillars.length, LABEL_OFFSET);
+            const dx = pt.x - center;
+            const align = Math.abs(dx) < 20 ? "center" : dx < 0 ? "right" : "left";
+            const dy = align === "center" ? (pt.y < center ? -12 : 14) : 0;
+            return <AxisLabel key={p.id} x={offsetX + pt.x} y={offsetY + pt.y + dy} align={align} name={p.label} score={p.score} />;
+          })}
         </div>
-        <div style={{ display: "flex", fontSize: 30, fontWeight: REGULAR, color: "#d4d4d8", marginTop: 20 }}>{cardText(input.verdict, 60)}</div>
+        <div style={{ ...row, width: 560, alignItems: "flex-start", justifyContent: "space-between", marginTop: dense ? 0 : 10 }}>
+          {columns.map((column, ci) => (
+            <div key={ci} style={{ ...col, width: 266 }}>
+              {column.map((g) => {
+                const muted = notScored.has(g.id);
+                const color = muted ? "#71717a" : g.id === "chaos-factor" ? "#fbbf24" : scoreColor(g.score);
+                return (
+                  <div key={g.id} style={{ ...row, justifyContent: "space-between", height: rowH, borderBottom: "1px solid rgba(255, 255, 255, 0.07)" }}>
+                    <div style={{ display: "flex", fontSize: rowFont, fontWeight: REGULAR, color: g.id === "chaos-factor" ? "#fbbf24" : "#d4d4d8" }}>{cardText(GENRE_INFO[g.id].short, 16)}</div>
+                    <div style={{ display: "flex", fontSize: rowFont + 2, fontWeight: BOLD, color }}>{muted ? "n/a" : String(g.score)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ ...col, width: "100%" }}>
         {notScoredLine ? (
-          <div style={{ display: "flex", fontSize: 22, fontWeight: REGULAR, color: "#fbbf24", marginTop: 22 }}>{cardText(notScoredLine, DEGRADED_MAX_CHARS)}</div>
+          <div style={{ display: "flex", fontSize: 20, fontWeight: REGULAR, color: "#fbbf24", marginBottom: 10 }}>{cardText(notScoredLine, DEGRADED_MAX_CHARS)}</div>
         ) : null}
-        <div style={{ display: "flex", fontSize: 22, fontWeight: REGULAR, color: "#71717a", marginTop: notScoredLine ? 14 : 34 }}>{FOOTER_TEXT}</div>
+        <div style={{ ...row, justifyContent: "space-between", width: "100%", alignItems: "flex-end" }}>
+          <div style={{ ...col }}>
+            <div style={{ display: "flex", fontSize: 18, fontWeight: REGULAR, color: "#a1a1aa" }}>{cardDepthNote(depth)}</div>
+            <div style={{ display: "flex", fontSize: 18, fontWeight: REGULAR, color: "#71717a", marginTop: 4 }}>{CARD_ACCURACY_NOTE}</div>
+          </div>
+          <div style={{ display: "flex", fontSize: 22, fontWeight: REGULAR, color: "#71717a" }}>{FOOTER_TEXT}</div>
+        </div>
       </div>
     </div>
   );

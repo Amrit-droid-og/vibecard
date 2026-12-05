@@ -2,7 +2,7 @@
   "name": "vibecard",
   "version": "1.0.0",
   "private": true,
-  "description": "Paste a public GitHub repo URL and get a 1200x1200 PNG card scoring the repo across 12 genres.",
+  "description": "Paste a public GitHub repo URL and get a 1200x1200 PNG card scoring the repo across 20 genres, with an origin estimate and improvement tips.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",

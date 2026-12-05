@@ -50,6 +50,15 @@ function base(): RepoData {
     meanIssueCloseDays: null,
     staleOpenIssueCount: 0,
     meanPrMergeHours: null,
+    releases: [],
+    releaseCount: 0,
+    tags: [],
+    tagCount: 0,
+    mergedPrs: [],
+    mergedPrCount: 0,
+    closedUnmergedPrCount: 0,
+    openPrCount: 0,
+    headOid: null,
     files: [],
     treeTruncated: false,
     readme: null,
@@ -102,7 +111,7 @@ export function youngFixture(): RepoData {
     forks: 0,
     primaryLanguage: "TypeScript",
     languages: [{ name: "TypeScript", bytes: 9000 }, { name: "CSS", bytes: 1000 }],
-    commits: Array.from({ length: 12 }, (_, i) => ({ date: iso(i * 0.8), author: "solo" })),
+    commits: Array.from({ length: 12 }, (_, i) => ({ date: iso(i * 0.8), author: "solo", message: `Add part ${i}`, additions: 40, deletions: 5 })),
     commitsLast30Days: 12,
     files: files([
       ["README.md", 1400], ["package.json", 600], ["package-lock.json", 90000], ["next.config.ts", 120],
@@ -137,7 +146,7 @@ export function noLockfileFixture(): RepoData {
     primaryLanguage: "Python",
     license: "MIT",
     languages: [{ name: "Python", bytes: 50000 }, { name: "Shell", bytes: 2000 }],
-    commits: Array.from({ length: 40 }, (_, i) => ({ date: iso(45 + i * 9), author: i % 3 === 0 ? "bob" : "alice" })),
+    commits: Array.from({ length: 40 }, (_, i) => ({ date: iso(45 + i * 9), author: i % 3 === 0 ? "bob" : "alice", message: `Fix issue ${i}`, additions: 12, deletions: 4 })),
     commitsLast30Days: 0,
     meanIssueCloseDays: 10,
     openIssueCount: 2,
@@ -181,7 +190,7 @@ export function normalFixture(): RepoData {
     hasDiscussions: true,
     discussionCount: 340,
     languages: [{ name: "TypeScript", bytes: 900000 }, { name: "JavaScript", bytes: 60000 }, { name: "CSS", bytes: 20000 }],
-    commits: Array.from({ length: 30 }, (_, i) => ({ date: iso(i * 0.6), author: `dev${i % 30}` })),
+    commits: Array.from({ length: 30 }, (_, i) => ({ date: iso(i * 0.6), author: `dev${i % 30}`, message: `Improve module ${i}\n\nCloses #${100 + i}.`, additions: 30 + i, deletions: 10 })),
     commitsLast30Days: 50,
     meanIssueCloseDays: 3,
     openIssueCount: 120,
@@ -195,11 +204,21 @@ export function normalFixture(): RepoData {
       ["eslint.config.mjs", 900], [".github/dependabot.yml", 300], [".github/workflows/ci.yml", 1200],
       [".github/workflows/secrets.yml", 400], ["codecov.yml", 200], ["docs/index.md", 4000],
       ["docs/api/widgets.md", 6000], ["examples/basic/index.ts", 900], ["packages/core/index.ts", 1200],
-      ["bench/run.ts", 800],
+      ["bench/run.ts", 800], ["CHANGELOG.md", 20000], ["CODE_OF_CONDUCT.md", 3000],
+      [".github/ISSUE_TEMPLATE/bug.yml", 600], [".github/pull_request_template.md", 300],
     ]),
+    releases: Array.from({ length: 12 }, (_, i) => ({ tag: `v4.${11 - i}.0`, publishedAt: iso(10 + i * 30), prerelease: false })),
+    releaseCount: 140,
+    tags: Array.from({ length: 30 }, (_, i) => `v4.${29 - i}.0`),
+    tagCount: 150,
+    mergedPrs: Array.from({ length: 30 }, (_, i) => ({ authorAssociation: i % 3 === 0 ? "CONTRIBUTOR" : "MEMBER", reviews: 1 + (i % 2) })),
+    mergedPrCount: 2400,
+    closedUnmergedPrCount: 600,
+    openPrCount: 40,
+    headOid: "a".repeat(40),
     readme: "# widget\n\n[![codecov](https://codecov.io/gh/acme/widget/badge.svg)](https://codecov.io/gh/acme/widget)\n\n" + "Widget docs. ".repeat(500) + "\n```ts\nimport { w } from 'widget'\n```\n```bash\npnpm add widget\n```\n```ts\nw()\n```\n",
     workflows: [
-      { name: "ci.yml", content: "jobs:\n  test:\n    steps:\n      - run: pnpm test --coverage\n      - uses: codecov/codecov-action@v4\n" },
+      { name: "ci.yml", content: "on: [push, pull_request]\njobs:\n  test:\n    strategy:\n      matrix:\n        node: [20, 22]\n    steps:\n      - run: pnpm lint\n      - run: pnpm build\n      - run: pnpm test --coverage\n      - uses: codecov/codecov-action@v4\n" },
       { name: "secrets.yml", content: "jobs:\n  scan:\n    steps:\n      - uses: gitleaks/gitleaks-action@v2\n" },
     ],
     manifest: {
@@ -215,6 +234,30 @@ export function normalFixture(): RepoData {
     dependencyReleases: [release("zod", "^3.23.0", 3, 4, 250, 15), release("vitest", "^4.0.0", 4, 5, 200, 5)],
     framework: release("react", "^19.0.0", 19, 19, 300, 20),
     sourceSamples: [{ path: "src/lib/module-1.ts", content: SAMPLE_TS }],
+  };
+}
+
+/**
+ * A young solo repo with the traces coding assistants leave: tool trailers on most commits,
+ * assistant config files, session notes at the root and uniform bulleted commit bodies.
+ */
+export function vibeCodedFixture(): RepoData {
+  const n = normalFixture();
+  const body = "\n\n- Add the handler\n- Wire up the route\n- Update tests\n\nCo-Authored-By: Claude <noreply@example.com>";
+  return {
+    ...n,
+    fullName: "acme/quickapp",
+    name: "quickapp",
+    createdAt: iso(40),
+    stars: 30,
+    forks: 2,
+    commits: Array.from({ length: 30 }, (_, i) => ({ date: iso(i * 0.3), author: "solo", message: `feat: add part ${i}${i % 4 === 0 ? "" : body}`, additions: 2200, deletions: 300 })),
+    files: [...n.files, { path: "CLAUDE.md", size: 900 }, { path: ".cursorrules", size: 300 }, { path: "IMPLEMENTATION_SUMMARY.md", size: 4000 }, { path: "FIXES_COMPLETE.md", size: 2000 }, { path: "NEXT_STEPS.md", size: 800 }],
+    mergedPrs: [],
+    releases: [],
+    releaseCount: 0,
+    tags: [],
+    tagCount: 0,
   };
 }
 

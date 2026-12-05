@@ -16,7 +16,7 @@
 
 import { conditionalGet, LruCache, singleFlight } from "./cache";
 import { ConfigError, GraphqlUnavailableError, InvalidInputError, MESSAGES, NotFoundError, RateLimitError, UpstreamError } from "./errors";
-import { byString, isSourceFile } from "./files";
+import { byString, isSourceFile, isTestFile, isVendored } from "./files";
 import { safeFetchBytes, safeFetchJson, safeFetchText } from "./safe-fetch";
 import type {
   CommitInfo,
@@ -28,11 +28,14 @@ import type {
   LanguageShare,
   Lockfile,
   Manifest,
+  PullInfo,
+  ReleaseInfo,
   RepoData,
   RepoFile,
   SourceSample,
   Workflow,
 } from "./types";
+import { STANDARD_GENRE_IDS } from "./genres";
 
 const API = "https://api.github.com";
 const CLIENT_NAME = "vibecard";
@@ -111,19 +114,28 @@ function recordRateHeaders(headers: Headers | Record<string, string>): void {
   }
 }
 
-/** GET /rate_limit does not count against any quota. */
+/**
+ * GET /rate_limit does not count against any quota. A network failure or timeout here keeps
+ * the last snapshot instead of failing the card: the data calls that follow record fresh
+ * rate headers anyway, and they have their own fallback. Only a rejected token throws.
+ */
 async function refreshRateLimit(): Promise<void> {
   return singleFlight(rateRefreshFlight, "rate", async () => {
-    const res = await fetch(`${API}/rate_limit`, {
-      headers: authHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (res.status === 401) throw new ConfigError(MESSAGES.badToken);
-    if (res.ok === false) return;
-    const json = (await res.json()) as {
-      resources?: Record<string, { limit: number; remaining: number; reset: number }>;
-    };
+    let res: Response;
+    let json: { resources?: Record<string, { limit: number; remaining: number; reset: number }> };
+    try {
+      res = await fetch(`${API}/rate_limit`, {
+        headers: authHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.status === 401) throw new ConfigError(MESSAGES.badToken);
+      if (res.ok === false) return;
+      json = (await res.json()) as typeof json;
+    } catch (err) {
+      if (err instanceof ConfigError) throw err;
+      return;
+    }
     const now = Date.now();
     for (const r of ["core", "graphql", "search"] as const) {
       const v = json.resources?.[r];
@@ -214,6 +226,9 @@ function blobField(alias: string, path: string): string {
  *   pushedAt, recent                            heat, abandonment risk, community pulse
  *   isArchived, openIssues, staleIssues          abandonment risk
  *   isSecurityPolicyEnabled                      security posture (counts org-level policies)
+ *   releases, tags                               release discipline, API stability
+ *   mergedPrs (association, reviews), PR totals  contributor diversity, origin
+ *   recent (message, additions, deletions)       origin classification
  *   closedIssues (count and close times)         abandonment risk, community pulse
  *   mergedPrs (merge times)                      heat
  *   hasDiscussionsEnabled, discussions           community pulse
@@ -252,12 +267,16 @@ query RepoCard($owner: String!, $name: String!) {
     openIssues: issues(states: OPEN) { totalCount }
     staleIssues: issues(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: ASC }) { nodes { updatedAt } }
     closedIssues: issues(states: CLOSED, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { totalCount nodes { createdAt closedAt } }
-    mergedPrs: pullRequests(states: MERGED, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { createdAt mergedAt } }
+    mergedPrs: pullRequests(states: MERGED, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { totalCount nodes { createdAt mergedAt authorAssociation reviews { totalCount } } }
+    closedPrs: pullRequests(states: CLOSED) { totalCount }
+    openPrs: pullRequests(states: OPEN) { totalCount }
+    releases(first: 20, orderBy: { field: CREATED_AT, direction: DESC }) { totalCount nodes { tagName publishedAt isPrerelease } }
+    tags: refs(refPrefix: "refs/tags/", first: 30, orderBy: { field: TAG_COMMIT_DATE, direction: DESC }) { totalCount nodes { name } }
     defaultBranchRef {
       target {
         ... on Commit {
           oid
-          recent: history(first: 30) { nodes { committedDate author { name email user { login } } } }
+          recent: history(first: 30) { nodes { committedDate message additions deletions author { name email user { login } } } }
         }
       }
     }
@@ -272,7 +291,13 @@ export const GRAPHQL_TIMEOUT_MS = 6000;
 
 type Blob = { text: string | null } | null;
 
-type GqlCommitNode = { committedDate: string; author: { name: string | null; email: string | null; user: { login: string } | null } | null };
+type GqlCommitNode = {
+  committedDate: string;
+  message?: string | null;
+  additions?: number | null;
+  deletions?: number | null;
+  author: { name: string | null; email: string | null; user: { login: string } | null } | null;
+};
 
 interface GqlRepo {
   name: string;
@@ -294,7 +319,11 @@ interface GqlRepo {
   openIssues: { totalCount: number };
   staleIssues: { nodes: { updatedAt: string }[] };
   closedIssues: { totalCount: number; nodes: { createdAt: string; closedAt: string | null }[] };
-  mergedPrs: { nodes: { createdAt: string; mergedAt: string | null }[] };
+  mergedPrs: { totalCount?: number; nodes: { createdAt: string; mergedAt: string | null; authorAssociation?: string | null; reviews?: { totalCount: number } | null }[] };
+  closedPrs?: { totalCount: number } | null;
+  openPrs?: { totalCount: number } | null;
+  releases?: { totalCount: number; nodes: { tagName: string; publishedAt: string | null; isPrerelease: boolean }[] } | null;
+  tags?: { totalCount: number; nodes: { name: string }[] } | null;
   defaultBranchRef: {
     target: {
       oid?: string;
@@ -505,6 +534,89 @@ export const FRAMEWORKS: Record<Ecosystem, string[]> = {
   cargo: ["tauri", "bevy", "axum", "actix-web", "rocket", "tokio"],
   go: ["github.com/gin-gonic/gin", "github.com/labstack/echo/v4", "github.com/gofiber/fiber/v2", "github.com/spf13/cobra"],
 };
+
+/** Limits for the deep pass input: what is sent to the visitor's model provider. */
+export const DEEP_MAX_FILES = 24;
+export const DEEP_MAX_FILE_BYTES = 12_000;
+export const DEEP_MAX_TOTAL_BYTES = 160_000;
+export const DEEP_TREE_PATHS = 300;
+
+const ENTRY_RE = /(^|\/)(index|main|app|server|cli|lib|mod|__init__|core)\.[a-z]+$/i;
+
+/**
+ * Picks representative files for the deep pass, deterministic for a tree: entry points
+ * first, then the largest files of each top-level source folder, then a few tests, all
+ * capped by DEEP_MAX_FILES. Vendored, generated and minified files are skipped.
+ */
+export function pickDeepPaths(files: RepoFile[], max: number = DEEP_MAX_FILES): string[] {
+  const candidates = files.filter((f) => isSourceFile(f.path) && f.size >= 200 && f.size <= 200_000 && /\.min\./.test(f.path) === false);
+  const tests = candidates.filter((f) => isTestFile(f.path));
+  const code = candidates.filter((f) => isTestFile(f.path) === false);
+  const picked: string[] = [];
+  const add = (p: string) => {
+    if (picked.length < max && picked.includes(p) === false) picked.push(p);
+  };
+  code.filter((f) => ENTRY_RE.test(f.path) && f.path.split("/").length <= 3).sort((a, b) => byString(a.path, b.path)).slice(0, 4).forEach((f) => add(f.path));
+  const byDir = new Map<string, RepoFile[]>();
+  for (const f of code) {
+    const dir = f.path.includes("/") ? f.path.split("/").slice(0, 2).join("/") : ".";
+    byDir.set(dir, [...(byDir.get(dir) ?? []), f]);
+  }
+  const dirs = [...byDir.keys()].sort(byString);
+  const testSlots = Math.min(4, tests.length);
+  for (let round = 0; picked.length < max - testSlots && round < 6; round++) {
+    for (const d of dirs) {
+      const list = (byDir.get(d) ?? []).sort((a, b) => b.size - a.size || byString(a.path, b.path));
+      if (list[round]) add(list[round].path);
+      if (picked.length >= max - testSlots) break;
+    }
+  }
+  tests.sort((a, b) => b.size - a.size || byString(a.path, b.path)).slice(0, testSlots).forEach((f) => add(f.path));
+  return picked;
+}
+
+/**
+ * Source text for the deep pass, through safe-fetch and the shared raw-file cache. Each
+ * file is cut at DEEP_MAX_FILE_BYTES and the set at DEEP_MAX_TOTAL_BYTES. Files that fail
+ * to load are skipped; the pass needs at least one.
+ */
+export async function fetchDeepSources(
+  owner: string,
+  name: string,
+  oid: string,
+  files: RepoFile[],
+): Promise<{ files: SourceSample[]; tree: string[]; truncated: boolean }> {
+  const paths = pickDeepPaths(files);
+  const loaded = await Promise.all(
+    paths.map(async (path) => {
+      const encoded = path.split("/").map(encodeURIComponent).join("/");
+      const url = `${rawBaseUrl()}/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/${oid}/${encoded}`;
+      const hit = sampleCache.get(url);
+      if (hit !== undefined) return { path, content: hit };
+      const res = await safeFetchText(url, { label: "raw.githubusercontent" });
+      if (res.ok === false) return null;
+      sampleCache.set(url, res.data);
+      return { path, content: res.data };
+    }),
+  );
+  let total = 0;
+  let truncated = false;
+  const out: SourceSample[] = [];
+  for (const f of loaded) {
+    if (f === null) continue;
+    let content = f.content.length > DEEP_MAX_FILE_BYTES ? `${f.content.slice(0, DEEP_MAX_FILE_BYTES)}\n[cut]` : f.content;
+    if (content !== f.content) truncated = true;
+    if (total + content.length > DEEP_MAX_TOTAL_BYTES) {
+      content = content.slice(0, Math.max(0, DEEP_MAX_TOTAL_BYTES - total));
+      truncated = true;
+    }
+    if (content.length === 0) break;
+    total += content.length;
+    out.push({ path: f.path, content });
+  }
+  const tree = files.filter((f) => isVendored(f.path) === false).map((f) => f.path).slice(0, DEEP_TREE_PATHS);
+  return { files: out, tree, truncated: truncated || files.length > DEEP_TREE_PATHS };
+}
 
 function parsePackageJson(text: string): Dependency[] {
   try {
@@ -949,6 +1061,14 @@ interface CoreFacts {
   meanIssueCloseDays: number | null;
   staleOpenIssueCount: number;
   meanPrMergeHours: number | null;
+  releases: ReleaseInfo[];
+  releaseCount: number | null;
+  tags: string[];
+  tagCount: number | null;
+  mergedPrs: PullInfo[];
+  mergedPrCount: number | null;
+  closedUnmergedPrCount: number | null;
+  openPrCount: number | null;
   oid: string | null;
   files: RepoFile[];
   treeTruncated: boolean;
@@ -1021,6 +1141,15 @@ async function assembleRepoData(core: CoreFacts, avatarPromise: Promise<{ uri: s
     meanIssueCloseDays: core.meanIssueCloseDays,
     staleOpenIssueCount: core.staleOpenIssueCount,
     meanPrMergeHours: core.meanPrMergeHours,
+    releases: core.releases,
+    releaseCount: core.releaseCount,
+    tags: core.tags,
+    tagCount: core.tagCount,
+    mergedPrs: core.mergedPrs,
+    mergedPrCount: core.mergedPrCount,
+    closedUnmergedPrCount: core.closedUnmergedPrCount,
+    openPrCount: core.openPrCount,
+    headOid: core.oid,
     files: core.files,
     treeTruncated: core.treeTruncated,
     readme: core.readme,
@@ -1041,11 +1170,8 @@ async function assembleRepoData(core: CoreFacts, avatarPromise: Promise<{ uri: s
   };
 }
 
-/** Canonical genre order, for not-scored lists. Kept in step with lib/scoring/index.ts. */
-export const GENRE_IDS: GenreId[] = [
-  "heat", "pattern-originality", "security-posture", "doc-gospel", "test-signal", "community-pulse",
-  "abandonment-risk", "code-aesthetics", "tooling-currency", "hype-cycle", "maintainability", "chaos-factor",
-];
+/** Canonical standard genre order, for not-scored lists. */
+export const GENRE_IDS: GenreId[] = [...STANDARD_GENRE_IDS];
 
 /**
  * GraphQL path: one batched query, one REST tree call, then the shared lookups. Throws
@@ -1088,13 +1214,27 @@ export async function fetchRepoData(owner: string, name: string, nowMs: number =
       hasDiscussions: repo.hasDiscussionsEnabled,
       discussionCount: repo.discussions?.totalCount ?? 0,
       languages: (repo.languages?.edges ?? []).map((e) => ({ name: e.node.name, bytes: e.size })),
-      commits: (head?.recent?.nodes ?? []).map((n) => ({ date: n.committedDate, author: commitAuthor(n) })),
+      commits: (head?.recent?.nodes ?? []).map((n) => ({
+        date: n.committedDate,
+        author: commitAuthor(n),
+        message: n.message ?? "",
+        additions: typeof n.additions === "number" ? n.additions : null,
+        deletions: typeof n.deletions === "number" ? n.deletions : null,
+      })),
       commitsLast30Days: commitsInWindow((head?.recent?.nodes ?? []).map((n) => n.committedDate), nowMs),
       openIssueCount: repo.openIssues.totalCount,
       closedIssueCount: repo.closedIssues.totalCount,
       meanIssueCloseDays: meanDuration(repo.closedIssues.nodes.map((n) => [n.createdAt, n.closedAt]), DAY),
       staleOpenIssueCount: repo.staleIssues.nodes.filter((n) => Date.parse(n.updatedAt) < staleCutoff).length,
       meanPrMergeHours: meanDuration(repo.mergedPrs.nodes.map((n) => [n.createdAt, n.mergedAt]), 3_600_000),
+      releases: (repo.releases?.nodes ?? []).map((r) => ({ tag: r.tagName, publishedAt: r.publishedAt, prerelease: r.isPrerelease })),
+      releaseCount: repo.releases?.totalCount ?? null,
+      tags: (repo.tags?.nodes ?? []).map((t) => t.name),
+      tagCount: repo.tags?.totalCount ?? null,
+      mergedPrs: repo.mergedPrs.nodes.map((n) => ({ authorAssociation: n.authorAssociation ?? null, reviews: n.reviews?.totalCount ?? null })),
+      mergedPrCount: repo.mergedPrs.totalCount ?? null,
+      closedUnmergedPrCount: repo.closedPrs?.totalCount ?? null,
+      openPrCount: repo.openPrs?.totalCount ?? null,
       oid,
       files,
       treeTruncated: truncated,
@@ -1196,7 +1336,7 @@ interface RestRepo {
 
 interface RestCommit {
   sha: string;
-  commit: { author?: { name?: string; email?: string; date?: string } | null; committer?: { date?: string } | null };
+  commit: { message?: string; author?: { name?: string; email?: string; date?: string } | null; committer?: { date?: string } | null };
   author: { login: string } | null;
 }
 
@@ -1215,10 +1355,12 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
 
   const treePromise = fetchTree(owner, name, "HEAD");
   treePromise.catch(() => undefined);
-  const [repoRes, commitsRes, langRes, open, closed, stale] = await Promise.all([
+  const [repoRes, commitsRes, langRes, releasesRes, tagsRes, open, closed, stale] = await Promise.all([
     restJson<RestRepo>(base, "core"),
     restJson<RestCommit[]>(`${base}/commits?per_page=30`, "core"),
     restJson<Record<string, number>>(`${base}/languages`, "core"),
+    restJson<{ tag_name: string; published_at: string | null; prerelease: boolean }[]>(`${base}/releases?per_page=20`, "core"),
+    restJson<{ name: string }[]>(`${base}/tags?per_page=30`, "core"),
     searchCount(`repo:${slug} type:issue state:open`, degraded),
     searchCount(`repo:${slug} type:issue state:closed`, degraded),
     searchCount(`repo:${slug} type:issue state:open updated:<${staleDate}`, degraded),
@@ -1229,7 +1371,12 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
   const commits: CommitInfo[] = (commitsRes.json ?? []).map((c) => ({
     date: c.commit.committer?.date ?? c.commit.author?.date ?? "",
     author: c.author?.login?.toLowerCase() ?? c.commit.author?.email?.toLowerCase() ?? c.commit.author?.name?.toLowerCase() ?? "unknown",
+    message: c.commit.message ?? "",
+    additions: null,
+    deletions: null,
   }));
+  const releases: ReleaseInfo[] = (releasesRes.json ?? []).map((r) => ({ tag: r.tag_name, publishedAt: r.published_at, prerelease: r.prerelease }));
+  const tags = (tagsRes.json ?? []).map((t) => t.name);
   const oid = commitsRes.json?.[0]?.sha ?? null;
   const realOwner = repo.owner.login;
   const realName = repo.name;
@@ -1299,6 +1446,15 @@ export async function fetchRepoDataViaRest(owner: string, name: string, nowMs: n
       meanIssueCloseDays: null,
       staleOpenIssueCount: stale ?? 0,
       meanPrMergeHours: null,
+      // REST lists at most one page; counts are lower bounds when the page is full.
+      releases,
+      releaseCount: releasesRes.json ? releases.length : null,
+      tags,
+      tagCount: tagsRes.json ? tags.length : null,
+      mergedPrs: [],
+      mergedPrCount: null,
+      closedUnmergedPrCount: null,
+      openPrCount: null,
       oid,
       files,
       treeTruncated: truncated,
@@ -1341,6 +1497,15 @@ export function unavailableRepoData(owner: string, name: string, reasons: string
     meanIssueCloseDays: null,
     staleOpenIssueCount: 0,
     meanPrMergeHours: null,
+    releases: [],
+    releaseCount: null,
+    tags: [],
+    tagCount: null,
+    mergedPrs: [],
+    mergedPrCount: null,
+    closedUnmergedPrCount: null,
+    openPrCount: null,
+    headOid: null,
     files: [],
     treeTruncated: false,
     readme: null,

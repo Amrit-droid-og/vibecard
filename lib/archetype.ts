@@ -1,6 +1,6 @@
 /**
- * Rule-based archetype label and verdict line, picked from the ranking of the 11 averaged
- * genres (chaos factor never participates). Every string here reaches the card: sentence
+ * Rule-based archetype label and verdict line, picked from the ranking of the averaged
+ * genres (19 standard, 31 deep) (chaos factor never participates). Every string here reaches the card: sentence
  * case, no exclamation marks, archetype at most 3 words, verdict at most 60 characters.
  *
  * The label set was pruned with scripts/archetype-distribution.ts: labels that never fired
@@ -43,6 +43,26 @@ export const DEFAULT_ARCHETYPES: Record<CoreGenre, string> = {
   "tooling-currency": ARCHETYPES.liveWire,
   "hype-cycle": ARCHETYPES.hypeMachine,
   maintainability: ARCHETYPES.quietUtility,
+  "dependency-hygiene": ARCHETYPES.carefulBuilder,
+  "release-discipline": ARCHETYPES.stableWorkhorse,
+  "ci-rigor": ARCHETYPES.testBunker,
+  "issue-responsiveness": ARCHETYPES.liveWire,
+  "contributor-diversity": ARCHETYPES.liveWire,
+  "api-stability": ARCHETYPES.stableWorkhorse,
+  "onboarding-clarity": ARCHETYPES.carefulBuilder,
+  "license-clarity": ARCHETYPES.quietUtility,
+  "architecture-coherence": ARCHETYPES.carefulBuilder,
+  "abstraction-discipline": ARCHETYPES.quietUtility,
+  "error-handling-depth": ARCHETYPES.testBunker,
+  "edge-case-coverage": ARCHETYPES.testBunker,
+  "naming-precision": ARCHETYPES.quietUtility,
+  "state-predictability": ARCHETYPES.stableWorkhorse,
+  "performance-awareness": ARCHETYPES.quietUtility,
+  "security-boundary-rigor": ARCHETYPES.carefulBuilder,
+  "test-meaningfulness": ARCHETYPES.testBunker,
+  "domain-modeling": ARCHETYPES.oddInventor,
+  "dead-code-restraint": ARCHETYPES.quietUtility,
+  "refactor-readiness": ARCHETYPES.stableWorkhorse,
 };
 
 /** Pair rules keyed "highest>lowest"; checked first. */
@@ -83,6 +103,26 @@ export const STRENGTHS: Record<CoreGenre, string> = {
   "tooling-currency": "Dependency freshness",
   "hype-cycle": "Star growth",
   maintainability: "Maintainability",
+  "dependency-hygiene": "Dependency hygiene",
+  "release-discipline": "Release discipline",
+  "ci-rigor": "CI rigor",
+  "issue-responsiveness": "Issue response",
+  "contributor-diversity": "Contributor spread",
+  "api-stability": "API stability",
+  "onboarding-clarity": "Onboarding",
+  "license-clarity": "Licensing",
+  "architecture-coherence": "Architecture",
+  "abstraction-discipline": "Abstraction",
+  "error-handling-depth": "Error handling",
+  "edge-case-coverage": "Edge cases",
+  "naming-precision": "Naming",
+  "state-predictability": "State handling",
+  "performance-awareness": "Performance",
+  "security-boundary-rigor": "Input safety",
+  "test-meaningfulness": "Test value",
+  "domain-modeling": "Domain modeling",
+  "dead-code-restraint": "Code restraint",
+  "refactor-readiness": "Refactorability",
 };
 
 /** Noun phrase for a genre that lags. Lowercase, it follows a comma. */
@@ -98,6 +138,26 @@ export const WEAKNESSES: Record<CoreGenre, string> = {
   "tooling-currency": "dependency freshness",
   "hype-cycle": "star growth",
   maintainability: "maintainability",
+  "dependency-hygiene": "dependency hygiene",
+  "release-discipline": "releases",
+  "ci-rigor": "CI rigor",
+  "issue-responsiveness": "issue response",
+  "contributor-diversity": "contributor spread",
+  "api-stability": "API stability",
+  "onboarding-clarity": "onboarding",
+  "license-clarity": "licensing",
+  "architecture-coherence": "architecture",
+  "abstraction-discipline": "abstraction",
+  "error-handling-depth": "error handling",
+  "edge-case-coverage": "edge cases",
+  "naming-precision": "naming",
+  "state-predictability": "state handling",
+  "performance-awareness": "performance",
+  "security-boundary-rigor": "input safety",
+  "test-meaningfulness": "test value",
+  "domain-modeling": "domain modeling",
+  "dead-code-restraint": "dead code",
+  "refactor-readiness": "refactorability",
 };
 
 /**

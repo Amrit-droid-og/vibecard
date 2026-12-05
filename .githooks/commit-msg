@@ -8,7 +8,7 @@ BODY="$(grep -v '^#' "$MSG_FILE" || true)"
 if printf '%s\n' "$BODY" | grep -n 'Claude'; then
   echo "commit-msg: message contains the string Claude"; exit 1
 fi
-if printf '%s\n' "$BODY" | grep -inE '\b(AI|A\.I\.|LLM|GPT|Copilot|agent|prompt|vibe coding|machine learning|neural)\b'; then
+if printf '%s\n' "$BODY" | grep -inE '(\bA\.I\.|\b(LLM|GPT|Copilot|agent|vibe coding|machine learning|neural)\b)'; then
   echo "commit-msg: forbidden term in commit message"; exit 1
 fi
 if printf '%s\n' "$BODY" | grep -nP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}]'; then

@@ -15,6 +15,9 @@ export interface CardMeta {
   verdict: string;
   genres: [string, number][];
   notScored: string[];
+  depth: "standard" | "deep";
+  /** Origin label shown on the card, or null. */
+  origin: string | null;
   /** Card hash (lib/card-hash.ts) at render time. */
   v: string;
 }
@@ -27,6 +30,8 @@ export function cardMeta(r: ScoreResult, v: string): CardMeta {
     verdict: r.verdict,
     genres: r.genres.map((g) => [g.id, g.score]),
     notScored: [...r.notScored],
+    depth: r.depth,
+    origin: r.origin?.label ?? null,
     v,
   };
 }

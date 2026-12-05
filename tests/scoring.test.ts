@@ -17,7 +17,8 @@ import {
 } from "@/lib/archetype";
 import { MESSAGES, RateLimitError, rateLimitMessage } from "@/lib/errors";
 import { checkRateLimit, fetchRepoData, parseRepoInput, resetDataCachesForTest, parseVersion, publishedAtForSpec, rangeKind, selectManifest, selectTopDependencies, setRateSnapshotForTest } from "@/lib/github";
-import { GENRES, overallScore, scoreRepo, startOfUtcDay } from "@/lib/scoring";
+import { GENRES, STANDARD_AVERAGED, genreScore, overallScore, scoreRepo, startOfUtcDay } from "@/lib/scoring";
+import { PILLARS } from "@/lib/genres";
 import { majorLag } from "@/lib/scoring/signals";
 import { EVIDENCE_MAX, evidence } from "@/lib/scoring/evidence";
 import { SECURITY_BASELINE, scoreSecurityPosture, securitySignals } from "@/lib/scoring/security-posture";
@@ -57,11 +58,15 @@ describe("every genre on every fixture", () => {
     }
   }
 
-  it("covers exactly 12 genres in canonical order", () => {
+  it("covers exactly 20 standard genres in canonical order, chaos factor last", () => {
     expect(GENRES.map((g) => g.id)).toEqual([
       "heat", "pattern-originality", "security-posture", "doc-gospel", "test-signal", "community-pulse",
-      "abandonment-risk", "code-aesthetics", "tooling-currency", "hype-cycle", "maintainability", "chaos-factor",
+      "abandonment-risk", "code-aesthetics", "tooling-currency", "hype-cycle", "maintainability",
+      "dependency-hygiene", "release-discipline", "ci-rigor", "issue-responsiveness", "contributor-diversity",
+      "api-stability", "onboarding-clarity", "license-clarity", "chaos-factor",
     ]);
+    expect(STANDARD_AVERAGED).toBe(19);
+    for (const g of GENRES) expect(PILLARS.map((p) => p.id)).toContain(g.pillar);
   });
 });
 
@@ -133,7 +138,7 @@ describe("edge cases", () => {
       pushedAt: "also not a date",
       stars: -5,
       forks: -1,
-      commits: [{ date: "garbage", author: "x" }],
+      commits: [{ date: "garbage", author: "x", message: "", additions: null, deletions: null }],
       meanIssueCloseDays: Number.NaN,
       meanPrMergeHours: -48,
       commitsLast30Days: -3,
@@ -169,13 +174,14 @@ describe("edge cases", () => {
 });
 
 describe("overall score and chaos factor", () => {
-  it("is the mean of genres 1 through 11 and excludes chaos factor", () => {
+  it("is the mean of the 19 averaged genres and excludes chaos factor", () => {
     for (const make of Object.values(FIXTURES)) {
       const r = scoreRepo(make(), NOW);
       const core = r.genres.filter((g) => g.id !== "chaos-factor");
-      expect(core).toHaveLength(11);
-      expect(r.overall).toBe(Math.round(core.reduce((a, g) => a + g.score, 0) / 11));
-      expect(r.chaos).toBe(r.genres[11].score);
+      expect(core).toHaveLength(19);
+      expect(r.overall).toBe(Math.round(core.reduce((a, g) => a + g.score, 0) / 19));
+      expect(r.chaos).toBe(r.genres[19].score);
+      expect(r.depth).toBe("standard");
     }
   });
 
@@ -234,7 +240,7 @@ describe("archetype and verdict", () => {
   });
 
   const withScores = (scores: Partial<Record<GenreId, number>>, base = 50): GenreScore[] =>
-    GENRES.map((g) => ({ id: g.id, label: g.label, short: g.short, score: scores[g.id] ?? base, evidence: "" }));
+    GENRES.map((g) => genreScore(g.id, scores[g.id] ?? base, ""));
 
   it("picks from the highest and lowest genres, ignoring chaos factor", () => {
     expect(pickArchetype(withScores({ "hype-cycle": 95, "doc-gospel": 10, "chaos-factor": 100 }))).toEqual({
@@ -261,7 +267,9 @@ describe("user-visible strings", () => {
     for (const g of GENRES) {
       assertCopy(g.label);
       assertCopy(g.short);
-      expect(g.label.slice(1)).toBe(g.label.slice(1).toLowerCase());
+      // Sentence case: only the first letter and known acronyms are capitalized.
+      const words = g.label.replace(/\b(CI|API)\b/g, (m) => m.toLowerCase());
+      expect(words.slice(1)).toBe(words.slice(1).toLowerCase());
     }
     expect(MESSAGES.notFound).toBe("Repo not found.");
   });

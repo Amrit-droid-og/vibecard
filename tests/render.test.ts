@@ -1,9 +1,12 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { CARD_SIZE, FOOTER_TEXT, VibeCard, loadCardFonts, renderCardPng, scoreColor } from "@/lib/render";
+import { blendDeep } from "@/lib/byok/deep";
+import { parseDeepReply } from "@/lib/byok/parse";
+import { DEEP_GENRE_IDS, GENRE_INFO, PILLARS } from "@/lib/genres";
+import { CARD_ACCURACY_NOTE, CARD_SIZE, FOOTER_TEXT, VibeCard, cardDepthNote, loadCardFonts, renderCardPng, scoreColor } from "@/lib/render";
 import { scoreRepo } from "@/lib/scoring";
 import type { CardInput } from "@/lib/types";
-import { NOW, normalFixture, solidPngDataUri, youngFixture, zeroDataFixture } from "./fixtures";
+import { NOW, normalFixture, solidPngDataUri, vibeCodedFixture, youngFixture, zeroDataFixture } from "./fixtures";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -78,6 +81,44 @@ describe("card rendering", () => {
       expect(all).not.toContain("!");
       expect(all).toMatch(/^[\x20-\x7E]*$/);
       expect(texts).toContain(FOOTER_TEXT);
+    }
+  });
+
+  function texts(input: CardInput): string[] {
+    const out: string[] = [];
+    walk(VibeCard({ input }), (el) => expect(el.type === "div" ? el.props.style?.display : "flex").toBe("flex"), out);
+    return out;
+  }
+
+  it("shows six pillar axes, all 20 genres, the origin pill and both short notes", () => {
+    for (const [make, label] of [[normalFixture, "Made by people"], [vibeCodedFixture, "Vibe-coded"]] as const) {
+      const t = texts(cardFor(make, null));
+      const all = t.join(" ");
+      for (const p of PILLARS) expect(t).toContain(p.label);
+      for (const g of scoreRepo(make(), NOW).genres) expect(all).toContain(GENRE_INFO[g.id].short);
+      expect(t).toContain(label);
+      expect(all).toContain(cardDepthNote("standard"));
+      expect(all).toContain(CARD_ACCURACY_NOTE);
+      expect(all).toContain("20 genres");
+    }
+  });
+
+  it("renders a 32-genre deep card with the deep note", async () => {
+    const standard = scoreRepo(normalFixture(), NOW);
+    const reply = JSON.stringify({ genres: Object.fromEntries(DEEP_GENRE_IDS.map((id) => [id, { score: 60, evidence: "Read sampled files" }])), origin: null });
+    const deep: CardInput = { ...blendDeep(standard, parseDeepReply(reply), normalFixture(), NOW), avatarDataUri: null };
+    const all = texts(deep).join(" ");
+    for (const id of DEEP_GENRE_IDS) expect(all).toContain(GENRE_INFO[id].short);
+    expect(all).toContain(cardDepthNote("deep"));
+    expect(all).toContain("32 genres");
+    const png = await renderCardPng(deep);
+    expect(pngSize(png)).toEqual({ width: CARD_SIZE, height: CARD_SIZE });
+  });
+
+  it("keeps the short notes within the copy rules", () => {
+    for (const s of [CARD_ACCURACY_NOTE, cardDepthNote("standard"), cardDepthNote("deep")]) {
+      expect(s).not.toMatch(/[!\u2013\u2014]/);
+      expect(s).not.toMatch(/(\bA\.I\.|\b(LLM|GPT|Claude|Copilot|agent|vibe coding|machine learning|neural)\b)/i);
     }
   });
 

@@ -1,18 +1,18 @@
 <table>
   <tr>
-    <td><img src="samples/expressjs-express.png" width="400" alt="VibeCard for expressjs/express: overall score 77, archetype The test bunker. Testing leads, commit activity lags."></td>
-    <td><img src="samples/react-react.png" width="400" alt="VibeCard for react/react: overall score 75, archetype The cult classic. Originality leads, dependency freshness lags."></td>
+    <td><img src="samples/expressjs-express.png" width="400" alt="VibeCard for expressjs/express: overall score 75 across 20 genres, archetype The test bunker, Made by people. Testing leads, onboarding lags."></td>
+    <td><img src="samples/react-react.png" width="400" alt="VibeCard for react/react: overall score 79 across 20 genres, archetype The odd inventor, Made by people. Originality leads, dependency freshness lags."></td>
   </tr>
   <tr>
-    <td><img src="samples/pallets-flask.png" width="400" alt="VibeCard for pallets/flask: overall score 78, archetype The test bunker. Testing leads, commit activity lags."></td>
-    <td><img src="samples/burntsushi-ripgrep.png" width="400" alt="VibeCard for BurntSushi/ripgrep: overall score 74, archetype The odd inventor. Originality leads, code style lags."></td>
+    <td><img src="samples/pallets-flask.png" width="400" alt="VibeCard for pallets/flask: overall score 78 across 20 genres, archetype The test bunker, Made by people. Testing leads, commit activity lags."></td>
+    <td><img src="samples/burntsushi-ripgrep.png" width="400" alt="VibeCard for BurntSushi/ripgrep: overall score 76 across 20 genres, archetype The odd inventor, Made by people. Originality leads, issue response lags."></td>
   </tr>
 </table>
 
-VibeCard scores a public GitHub repo across 12 genres and returns a 1200x1200 PNG card.
-Paste a repo URL; the server reads the repo through the GitHub API and computes each score with fixed rules.
-Every card has a permalink at /card/owner/repo whose OG image is the card itself; there is no login, no database and no settings.
-Scores are computed against UTC midnight. A card is stable within a UTC day and changes when the repo's GitHub data changes.
+VibeCard scores a public GitHub repo across 20 genres in six pillars and returns a 1200x1200 PNG card with an origin label, Vibe-coded or Made by people.
+Each score comes with an evidence line, and the report ranks the changes most likely to raise it, with a copy-ready improvement prompt and JSON or Markdown export.
+Visitors can add their own AI key (BYOK) for a deep pass that reads sampled source code and adds 12 code-level genres, for 32 in all; the key is never stored on the server.
+Permalinks at /card/owner/repo, badges and comparisons are keyless and show the standard pass, which is stable within a UTC day; there is no login and no database.
 
 ## Install
 
@@ -35,7 +35,7 @@ npm run dev
 Production requires both Turnstile keys. On Vercel, or under `next start`, the scoring endpoint answers 500 "Server misconfigured" until both are set. Card images and permalinks never need a token.
 
 ```bash
-npm run test        # scoring and rendering tests
+npm run test        # scoring, rendering, BYOK and page tests
 npm run check:copy  # copy rules, also run by the pre-commit hook
 npm run test:copy-gate  # proves the copy check catches one planted violation per rule
 npm run check:samples   # README sample cards match the renderer, and the live cards when GITHUB_TOKEN is set
@@ -52,4 +52,22 @@ To deploy on Vercel, import the repo and set `GITHUB_TOKEN` and both Turnstile k
 <a href="https://your-host/card/owner/repo"><img src="https://your-host/api/badge?repo=owner/repo" alt="VibeCard score for owner/repo"></a>
 ```
 
-`/compare?a=owner/repo&b=owner/repo` shows two repos side by side: overall scores, archetypes, an overlaid radar, and the difference and evidence for every genre. Both cards are computed on the server.
+`/compare?a=owner/repo&b=owner/repo` shows two repos side by side: overall scores, archetypes, origin labels, an overlaid six pillar radar, the widest gaps, each side's top improvements, and the difference and evidence for every one of the 20 standard genres. Both cards are computed on the server.
+
+## Genres
+
+The standard pass runs for everyone without a key and reads public GitHub and deps.dev data. Its 20 genres are heat, pattern originality, security posture, doc gospel, test signal, community pulse, abandonment risk (100 means low risk), code aesthetics, tooling currency, hype cycle, maintainability, dependency hygiene, release discipline, CI rigor, issue responsiveness, contributor diversity, API stability, onboarding clarity, license clarity and chaos factor. The overall score is the mean of the first 19; chaos factor is reported as-is.
+
+The deep pass adds 12 genres read from sampled source files: architecture coherence, abstraction discipline, error handling depth, edge case coverage, naming precision, state predictability, performance awareness, security boundary rigor, test meaningfulness, domain modeling, dead code restraint and refactor readiness. Its overall is the mean of 31 genres. The card radar groups every genre into six pillars: activity, community, quality, security, docs and design.
+
+## Deep pass with your own key
+
+Open "Deep pass with your own AI key" under any report, choose OpenAI, Anthropic, Google Gemini or an OpenAI-compatible endpoint, type the model ID as your provider names it, and paste your API key. The browser posts it to `POST /api/deep` over HTTPS with the repo; the server reads up to 24 source files (160 KB) from the repo's default branch, sends one request to the provider you chose, validates the JSON reply, clamps every score to 0 to 100 and filters the text through the same copy rules as the card. The key is used for that request only: it is not stored, cached, logged or included in any error message. The browser keeps it in localStorage only when you tick "Remember these settings". A custom endpoint must be a public HTTPS URL. The route sits behind Turnstile and a limit of 5 runs per IP per hour, and its result is never cached or given a permalink. If the provider rejects the key, rate limits or times out, the page says so plainly and keeps the standard result.
+
+## Origin label, tips and notes
+
+The origin label is a heuristic estimate. The standard pass reads co-author and tool trailers on recent commits, assistant config and session note files, uniform bulleted commit bodies, large commit bursts, a young and large codebase from one or two authors, pull request review depth, the number of authors and whether the repo started before 2022, and the reason line names what it found. The deep pass refines it with the model's reading of code patterns.
+
+Each report ranks up to five genres below 80 by estimated gain to the overall score, with one concrete action each, and builds an improvement prompt from them for a coding assistant. The JSON and Markdown exports carry every genre, its evidence, the tips and both notes.
+
+Every surface that shows scores carries two notes. Analysis depth: ratings depend on how deep the analysis goes, and the 32-genre deep pass can move scores up or down from the 20-genre standard pass. Accuracy: scores and the origin label are heuristic estimates derived from observable repository data, may be inaccurate, and are not a judgment of the people behind the project.

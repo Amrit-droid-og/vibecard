@@ -17,6 +17,24 @@ export interface CommitInfo {
   date: string;
   /** Stable author identity: login, else email, else name. */
   author: string;
+  /** Full commit message; empty when unknown. */
+  message: string;
+  /** Lines added and deleted; null when the source does not report them (REST). */
+  additions: number | null;
+  deletions: number | null;
+}
+
+export interface ReleaseInfo {
+  tag: string;
+  publishedAt: string | null;
+  prerelease: boolean;
+}
+
+export interface PullInfo {
+  /** GitHub author association: OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, FIRST_TIME_CONTRIBUTOR, NONE. */
+  authorAssociation: string | null;
+  /** Review count; null when unknown. */
+  reviews: number | null;
 }
 
 export interface LanguageShare {
@@ -113,6 +131,22 @@ export interface RepoData {
   staleOpenIssueCount: number;
   /** Mean hours from open to merge over the 30 most recently updated merged PRs; null when unknown. */
   meanPrMergeHours: number | null;
+  /** Up to the 20 most recent releases, newest first. */
+  releases: ReleaseInfo[];
+  /** Total releases; null when unknown. */
+  releaseCount: number | null;
+  /** Up to the 30 most recent tag names. */
+  tags: string[];
+  /** Total tags; null when unknown. */
+  tagCount: number | null;
+  /** The 30 most recently updated merged pull requests. */
+  mergedPrs: PullInfo[];
+  /** Pull request totals; null when unknown (REST). */
+  mergedPrCount: number | null;
+  closedUnmergedPrCount: number | null;
+  openPrCount: number | null;
+  /** Commit SHA at the default branch head; null for an empty repo. */
+  headOid: string | null;
   /** Every blob in the tree, sorted by path. */
   files: RepoFile[];
   treeTruncated: boolean;
@@ -137,20 +171,32 @@ export interface RepoData {
   source: DataSource;
 }
 
-export type GenreId =
-  | "heat"
-  | "pattern-originality"
-  | "security-posture"
-  | "doc-gospel"
-  | "test-signal"
-  | "community-pulse"
-  | "abandonment-risk"
-  | "code-aesthetics"
-  | "tooling-currency"
-  | "hype-cycle"
-  | "maintainability"
-  | "chaos-factor";
+export type { DeepGenreId, Depth, GenreId, PillarId, StandardGenreId } from "./genres";
+import type { Depth, GenreId, PillarId } from "./genres";
 
+/** Whether a repo reads as mostly written with AI tools or by people. A heuristic estimate. */
+export interface OriginClassification {
+  label: "Vibe-coded" | "Made by people";
+  /** One factual line, sentence case, under 70 characters. */
+  reason: string;
+  /** 0-100, how strongly the indicators point to vibe-coded. Internal weight, shown as a bar. */
+  confidence: number;
+  /** Which pass produced the label. */
+  basis: Depth;
+}
+
+/** One ranked improvement for a low-scoring genre. */
+export interface ImprovementTip {
+  genre: GenreId;
+  label: string;
+  score: number;
+  /** Estimated genre points gained by doing the action, capped so score plus gain is at most 100. */
+  gain: number;
+  /** Estimated change in the overall score, rounded to one decimal. */
+  overallGain: number;
+  /** One concrete action, sentence case. */
+  action: string;
+}
 export interface GenreScore {
   id: GenreId;
   /** Sentence-case display name, for example "Pattern originality". */
@@ -161,16 +207,23 @@ export interface GenreScore {
   score: number;
   /** What drove the score, in one factual line: sentence case, under 70 characters. */
   evidence: string;
+  pillar: PillarId;
+  pass: "standard" | "deep";
 }
 
 export interface ScoreResult {
   owner: string;
   repo: string;
   fullName: string;
-  /** All 12 genres in canonical order. */
+  /** Standard pass: the 20 standard genres. Deep pass: all 32. Canonical order. */
   genres: GenreScore[];
-  /** Mean of genres 1 through 11, rounded. Chaos factor is excluded. */
+  /** Mean of every genre except chaos factor (19 or 31), rounded. */
   overall: number;
+  depth: Depth;
+  /** Null only for an unavailable card. */
+  origin: OriginClassification | null;
+  /** Up to five improvements, biggest overall gain first. */
+  tips: ImprovementTip[];
   /** Chaos factor, reported as-is. */
   chaos: number;
   archetype: string;
@@ -203,3 +256,18 @@ export interface ApiScoreFailure {
 }
 
 export type ApiScoreResponse = ApiScoreSuccess | ApiScoreFailure;
+
+export interface ApiDeepSuccess {
+  ok: true;
+  /** The 32-genre result. Not cached anywhere on the server. */
+  result: ScoreResult;
+  /** The 32-genre card as a base64 PNG, for download. */
+  png: string;
+}
+
+export interface ApiDeepFailure {
+  ok: false;
+  error: string;
+}
+
+export type ApiDeepResponse = ApiDeepSuccess | ApiDeepFailure;

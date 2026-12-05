@@ -12,3 +12,9 @@ export function scoreColor(score: number): string {
   if (score <= 70) return SCORE_AMBER;
   return SCORE_GREEN;
 }
+
+/** Tailwind classes for the origin pill on the web surfaces; the PNG uses matching colors. */
+export const ORIGIN_STYLE: Record<string, string> = {
+  "Vibe-coded": "border-amber-400/50 bg-amber-400/10 text-amber-200",
+  "Made by people": "border-teal-400/50 bg-teal-400/10 text-teal-200",
+};
