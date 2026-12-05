@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Rejects commit messages that break the content rules. It reads the message only, never
+# file names, so a commit touching CLAUDE.md is not a false positive.
+set -e
+MSG_FILE="$1"
+BODY="$(grep -v '^#' "$MSG_FILE" || true)"
+# Case-sensitive on purpose: the string Claude anywhere in the message.
+if printf '%s\n' "$BODY" | grep -n 'Claude'; then
+  echo "commit-msg: message contains the string Claude"; exit 1
+fi
+if printf '%s\n' "$BODY" | grep -inE '\b(AI|A\.I\.|LLM|GPT|Copilot|agent|prompt|vibe coding|machine learning|neural)\b'; then
+  echo "commit-msg: forbidden term in commit message"; exit 1
+fi
+if printf '%s\n' "$BODY" | grep -nP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}]'; then
+  echo "commit-msg: emoji in commit message"; exit 1
+fi
+if printf '%s\n' "$BODY" | grep -nP '[\x{2013}\x{2014}]'; then
+  echo "commit-msg: em or en dash in commit message"; exit 1
+fi
+if printf '%s\n' "$BODY" | grep -n '!'; then
+  echo "commit-msg: exclamation mark in commit message"; exit 1
+fi
+if printf '%s\n' "$BODY" | grep -inE "\b(elevate|unleash|seamless(ly)?|empower|revolutionize|game-changer|supercharge|effortless|cutting-edge|robust|leverage|harness|delve|dive into|embark|journey|landscape|realm|tapestry|testament)\b"; then
+  echo "commit-msg: banned marketing word in commit message"; exit 1
+fi
+exit 0

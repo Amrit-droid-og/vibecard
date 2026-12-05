@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Blocks the commit when the copy check fails.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+bash scripts/check-copy.sh

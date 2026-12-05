@@ -1,0 +1,39 @@
+{
+  "name": "vibecard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Paste a public GitHub repo URL and get a 1200x1200 PNG card scoring the repo across 12 genres.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:copy": "bash scripts/check-copy.sh",
+    "test:copy-gate": "bash scripts/verify-copy-gate.sh",
+    "precommit": "bash scripts/check-copy.sh",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "archetypes": "tsx scripts/archetype-distribution.ts",
+    "check:samples": "bash scripts/verify-samples.sh"
+  },
+  "dependencies": {
+    "@vercel/og": "0.11.1",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}
