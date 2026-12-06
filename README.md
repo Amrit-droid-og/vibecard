@@ -9,6 +9,8 @@
   </tr>
 </table>
 
+<img src="docs/images/demo.gif" width="800" alt="Demo loop: the URL for pallets/flask is typed into VibeCard, the card assembles with an overall score of 78, then the archetype The test bunker and its verdict appear.">
+
 VibeCard scores a public GitHub repository across 20 genres in six pillars and returns a 1200x1200 PNG card.
 Every score comes with a line of evidence from the repository's public data, plus an estimate of whether it looks vibe-coded or made by people.
 Each card has a permalink whose link preview is the card, a README badge, a side by side comparison and an analysis page with charts.

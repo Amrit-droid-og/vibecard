@@ -26,6 +26,8 @@ plant_banned()    { printf 'export const planted = "A robust tool.";\n' > compon
 plant_forbidden() { printf 'export const planted = "Scored by an LLM.";\n' > components/ZzPlant.tsx; }
 plant_exclaim()   { printf 'export const planted = "Done%s";\n' '!' > components/ZzPlant.tsx; }
 plant_emdash()    { printf '\nScores per genre \xe2\x80\x94 plain text.\n' >> README.md; }
+plant_caption()   { printf 'export const planted = "Score it now%s";\n' '!' > remotion/src/zz-plant.ts; }
+plant_docs()      { printf '\nA seamless way to read repos.\n' >> docs/faq.md; }
 plant_news()      { mkdir -p app/changelog && printf 'export default function Page() {\n  return null;\n}\n' > app/changelog/page.tsx; }
 
 CASES="emoji:emoji found
@@ -33,6 +35,8 @@ banned:banned marketing word
 forbidden:forbidden reference
 exclaim:exclamation mark
 emdash:em or en dash
+caption:exclamation mark
+docs:banned marketing word
 news:news surface"
 
 CAUGHT=0

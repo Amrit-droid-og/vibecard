@@ -1,0 +1,5 @@
+# The video project, its installed packages and local reports are not part of the site.
+remotion/
+reports/
+.env*
+!.env.example

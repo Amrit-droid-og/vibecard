@@ -42,7 +42,7 @@ if grep -iE '"description"' package.json | grep -iE '(\bA\.I\.|\b(LLM|GPT|Claude
   echo "FAIL: forbidden reference in package.json description"; FAIL=1
 fi
 
-if grep $EX -rIn '!' $UI | grep -v '!=' | grep -v '!=='; then
+if grep $EX -rIn '!' $UI | grep -v '!=' | grep -v '!==' | grep -vE ':1:#!/'; then
   echo "FAIL: exclamation mark in UI surface"; FAIL=1
 fi
 

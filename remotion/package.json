@@ -1,0 +1,23 @@
+{
+  "name": "vibecard-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The VibeCard video and README demo loop, rendered from a real card.",
+  "license": "MIT",
+  "scripts": {
+    "prepare-card": "cd .. && npx tsx scripts/video-prepare.ts",
+    "studio": "remotion studio src/index.ts",
+    "render": "bash render.sh"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/fonts": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}

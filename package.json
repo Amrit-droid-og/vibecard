@@ -2,7 +2,7 @@
   "name": "vibecard",
   "version": "1.0.0",
   "private": true,
-  "description": "Paste a public GitHub repo URL and get a 1200x1200 PNG card scoring the repo across 20 genres, with an origin estimate and improvement tips.",
+  "description": "Paste a public GitHub repo URL and get a shareable card image scoring the repo across 20 genres, with evidence for every score.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -15,7 +15,11 @@
     "precommit": "bash scripts/check-copy.sh",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "archetypes": "tsx scripts/archetype-distribution.ts",
-    "check:samples": "bash scripts/verify-samples.sh"
+    "check:samples": "bash scripts/verify-samples.sh",
+    "make:brand": "tsx scripts/make-brand-images.tsx",
+    "make:gallery": "tsx scripts/make-gallery.ts",
+    "video:prepare": "tsx scripts/video-prepare.ts",
+    "video:render": "bash remotion/render.sh"
   },
   "dependencies": {
     "@vercel/og": "0.11.1",

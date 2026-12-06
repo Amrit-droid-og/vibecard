@@ -12,6 +12,8 @@ next-env.d.ts
 .env*.local
 .env.development
 .env.production
+.env*
+!.env.example
 .vercel/
 .DS_Store
 
