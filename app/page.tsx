@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { AnalysisNotes } from "@/components/ReportPanels";
 import { UrlForm } from "@/components/UrlForm";
 import { ALL_GENRE_IDS, GENRE_INFO, PILLARS } from "@/lib/genres";
+import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
+import { applicationLd, websiteLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
 const description =
@@ -24,11 +27,12 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col px-5 pt-10 pb-20 sm:pt-16">
+      <JsonLd data={[websiteLd(), applicationLd()]} />
       <section className="flex flex-col items-center text-center">
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance text-white sm:text-5xl">Score a GitHub repo across 20 genres</h1>
         <p className="mt-4 max-w-2xl text-sm text-zinc-400 sm:text-base">
           Paste a public repo URL or owner/repo. You get a 1200x1200 card, a vibe-coded or made by people estimate, the evidence behind every score, a ranked list of
-          fixes and a prompt to hand them to your coding assistant.
+          fixes and a prompt to hand them to your coding assistant. Every repo also gets a full analysis dashboard.
         </p>
         <div className="mt-8 w-full">
           <UrlForm />
@@ -44,7 +48,10 @@ export default function Home() {
           <h2 id="genres" className="text-sm font-medium text-zinc-300">
             What the 32 genres read
           </h2>
-          <p className="text-xs text-zinc-500">20 run for everyone without a key. 12 marked deep need your own AI key.</p>
+          <p className="text-xs text-zinc-500">
+            20 run for everyone without a key. 12 marked deep need your own AI key.{" "}
+            <Link href="/methodology" className="underline underline-offset-4 hover:text-zinc-300">How each one is scored</Link>
+          </p>
         </div>
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {PILLARS.map((p) => (

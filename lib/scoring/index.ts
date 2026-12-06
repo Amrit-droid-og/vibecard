@@ -132,6 +132,7 @@ export function scoreRepo(data: RepoData, asOfMs: number): ScoreResult {
       unavailable: true,
       origin: null,
       tips: [],
+      facts: null,
     };
   }
   const unavailable = new Set<GenreId>(data.notScored ?? []);
@@ -153,5 +154,6 @@ export function scoreRepo(data: RepoData, asOfMs: number): ScoreResult {
     unavailable: false,
     origin: classifyOrigin(data, asOfMs),
     tips: improvementTips(data, genres, asOfMs, STANDARD_AVERAGED, {}, notScored),
+    facts: { stars: data.stars, forks: data.forks, commits30: data.commitsLast30Days, openIssues: data.openIssueCount, releases: data.releaseCount },
   };
 }

@@ -19,9 +19,14 @@ export function permalinkPath(owner: string, repo: string): string {
   return `/card/${owner}/${repo}`;
 }
 
+/** Path of the analysis dashboard for a repo. */
+export function analysisPath(owner: string, repo: string): string {
+  return `/card/${owner}/${repo}/analysis`;
+}
+
 /** Path of the README badge, versioned when a hash is given. */
-export function badgePath(owner: string, repo: string, version: string | null = null): string {
-  return `/api/badge?repo=${owner}/${repo}${version ? `&v=${version}` : ""}`;
+export function badgePath(owner: string, repo: string, version: string | null = null, kind: "score" | "origin" = "score"): string {
+  return `/api/badge?repo=${owner}/${repo}${kind === "origin" ? "&type=origin" : ""}${version ? `&v=${version}` : ""}`;
 }
 
 /**
@@ -29,8 +34,9 @@ export function badgePath(owner: string, repo: string, version: string | null = 
  * GitHub renders in Markdown files, rather than Markdown image syntax, so the copied text
  * carries no exclamation mark (copy rule 5). Unversioned, so the badge stays current.
  */
-export function badgeMarkdown(origin: string, owner: string, repo: string): string {
-  return `<a href="${origin}${permalinkPath(owner, repo)}"><img src="${origin}${badgePath(owner, repo)}" alt="VibeCard score for ${owner}/${repo}"></a>`;
+export function badgeMarkdown(origin: string, owner: string, repo: string, kind: "score" | "origin" = "score"): string {
+  const alt = kind === "origin" ? `VibeCard origin estimate for ${owner}/${repo}` : `VibeCard score for ${owner}/${repo}`;
+  return `<a href="${origin}${permalinkPath(owner, repo)}"><img src="${origin}${badgePath(owner, repo, null, kind)}" alt="${alt}"></a>`;
 }
 
 /** Path of the comparison page, with one or both repos filled in. */

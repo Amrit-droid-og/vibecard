@@ -21,7 +21,9 @@ import { cardHash } from "./card-hash";
 import { cardMeta, embedCardMeta } from "./png-meta";
 import { scoreColor } from "./score-color";
 import { GENRE_INFO, STANDARD_GENRE_IDS, pillarScores, type Depth } from "./genres";
-import type { CardInput, GenreId } from "./types";
+import { formatCount } from "./scoring/evidence";
+import { VIBE_THRESHOLD } from "./scoring/origin";
+import type { CardFacts, CardInput, GenreId, OriginClassification } from "./types";
 
 export const CARD_SIZE = 1200;
 export const FONT_FILE = "NotoSans-Bold.ttf";
@@ -153,6 +155,59 @@ export function originColors(label: string): { border: string; bg: string; color
     : { border: "#14b8a6", bg: "rgba(20, 184, 166, 0.16)", color: "#99f6e4" };
 }
 
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ ...col, marginRight: 44 }}>
+      <div style={{ display: "flex", fontSize: 32, fontWeight: BOLD, color: "#ffffff", lineHeight: 1.1 }}>{value}</div>
+      <div style={{ display: "flex", fontSize: 17, fontWeight: REGULAR, color: "#a1a1aa", marginTop: 4 }}>{label}</div>
+    </div>
+  );
+}
+
+export const ORIGIN_METER_W = 300;
+
+/**
+ * The origin estimate as a meter: a 0-100 track, the fill in the label's color, and a tick
+ * at the threshold, so a reader sees how close the call was. Labels carry the meaning.
+ */
+function OriginMeter({ origin }: { origin: OriginClassification }) {
+  const c = originColors(origin.label);
+  const fill = Math.max(2, Math.round((origin.confidence / 100) * ORIGIN_METER_W));
+  const tick = Math.round((VIBE_THRESHOLD / 100) * ORIGIN_METER_W);
+  return (
+    <div style={{ ...col, width: ORIGIN_METER_W }}>
+      <div style={{ ...row, justifyContent: "space-between", width: ORIGIN_METER_W }}>
+        <div style={{ display: "flex", fontSize: 17, fontWeight: REGULAR, color: "#a1a1aa" }}>Origin signal</div>
+        <div style={{ display: "flex", fontSize: 17, fontWeight: BOLD, color: "#e4e4e7" }}>{`${origin.confidence} of 100`}</div>
+      </div>
+      <div style={{ display: "flex", position: "relative", width: ORIGIN_METER_W, height: 10, marginTop: 10, borderRadius: 5, backgroundColor: "rgba(255, 255, 255, 0.10)" }}>
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: fill, height: 10, borderRadius: 5, backgroundColor: c.border }} />
+        <div style={{ display: "flex", position: "absolute", left: tick - 1, top: -4, width: 2, height: 18, backgroundColor: "#e4e4e7" }} />
+      </div>
+      <div style={{ ...row, justifyContent: "space-between", width: ORIGIN_METER_W, marginTop: 6 }}>
+        <div style={{ display: "flex", fontSize: 14, fontWeight: REGULAR, color: "#71717a" }}>people</div>
+        <div style={{ display: "flex", fontSize: 14, fontWeight: REGULAR, color: "#71717a" }}>AI tools</div>
+      </div>
+    </div>
+  );
+}
+
+/** Stars, forks, recent commits, open issues and releases, then the origin meter. */
+function StatStrip({ facts, origin }: { facts: CardFacts; origin: OriginClassification | null }) {
+  return (
+    <div style={{ ...row, width: "100%", justifyContent: "space-between", alignItems: "flex-end", padding: "18px 0", borderTop: "1px solid rgba(255, 255, 255, 0.08)", borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}>
+      <div style={{ ...row, alignItems: "flex-end" }}>
+        <StatTile label="stars" value={formatCount(facts.stars)} />
+        <StatTile label="forks" value={formatCount(facts.forks)} />
+        <StatTile label="commits, 30 days" value={formatCount(facts.commits30)} />
+        <StatTile label="open issues" value={formatCount(facts.openIssues)} />
+        {facts.releases !== null ? <StatTile label="releases" value={formatCount(facts.releases)} /> : null}
+      </div>
+      {origin ? <OriginMeter origin={origin} /> : null}
+    </div>
+  );
+}
+
 /** The card element tree. Exported so tests can walk it. */
 export function VibeCard({ input }: { input: CardInput }): ReactElement {
   const owner = cardText(input.owner, 40);
@@ -168,8 +223,9 @@ export function VibeCard({ input }: { input: CardInput }): ReactElement {
   const perColumn = Math.ceil(input.genres.length / 2);
   const columns = [input.genres.slice(0, perColumn), input.genres.slice(perColumn)];
   const dense = input.genres.length > 20;
-  const rowH = dense ? 34 : 50;
-  const rowFont = dense ? 19 : 22;
+  const rowH = dense ? 34 : 46;
+  const rowFont = dense ? 18 : 21;
+  const barH = dense ? 3 : 4;
 
   return (
     <div
@@ -209,6 +265,8 @@ export function VibeCard({ input }: { input: CardInput }): ReactElement {
         <div style={{ display: "flex", fontSize: 28, fontWeight: REGULAR, color: "#d4d4d8", marginTop: 16 }}>{cardText(input.verdict, 60)}</div>
       </div>
 
+      {input.facts && input.unavailable === false ? <StatStrip facts={input.facts} origin={input.origin} /> : null}
+
       <div style={{ ...row, width: "100%", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div style={{ display: "flex", position: "relative", width: RADAR_BOX_W, height: RADAR_BOX_H }}>
           <div style={{ display: "flex", position: "absolute", left: offsetX, top: offsetY, width: RADAR_SIZE, height: RADAR_SIZE }}>
@@ -229,9 +287,14 @@ export function VibeCard({ input }: { input: CardInput }): ReactElement {
                 const muted = notScored.has(g.id);
                 const color = muted ? "#71717a" : g.id === "chaos-factor" ? "#fbbf24" : scoreColor(g.score);
                 return (
-                  <div key={g.id} style={{ ...row, justifyContent: "space-between", height: rowH, borderBottom: "1px solid rgba(255, 255, 255, 0.07)" }}>
-                    <div style={{ display: "flex", fontSize: rowFont, fontWeight: REGULAR, color: g.id === "chaos-factor" ? "#fbbf24" : "#d4d4d8" }}>{cardText(GENRE_INFO[g.id].short, 16)}</div>
-                    <div style={{ display: "flex", fontSize: rowFont + 2, fontWeight: BOLD, color }}>{muted ? "n/a" : String(g.score)}</div>
+                  <div key={g.id} style={{ ...col, justifyContent: "center", height: rowH }}>
+                    <div style={{ ...row, justifyContent: "space-between", width: 266 }}>
+                      <div style={{ display: "flex", fontSize: rowFont, fontWeight: REGULAR, color: g.id === "chaos-factor" ? "#fbbf24" : "#d4d4d8" }}>{cardText(GENRE_INFO[g.id].short, 16)}</div>
+                      <div style={{ display: "flex", fontSize: rowFont + 2, fontWeight: BOLD, color }}>{muted ? "n/a" : String(g.score)}</div>
+                    </div>
+                    <div style={{ display: "flex", width: 266, height: barH, marginTop: dense ? 3 : 5, borderRadius: 2, backgroundColor: "rgba(255, 255, 255, 0.07)" }}>
+                      <div style={{ display: "flex", width: muted ? 0 : Math.max(2, Math.round((g.score / 100) * 266)), height: barH, borderRadius: 2, backgroundColor: color }} />
+                    </div>
                   </div>
                 );
               })}

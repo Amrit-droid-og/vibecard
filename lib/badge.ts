@@ -34,14 +34,23 @@ export function escapeXml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
+/** Which badge: the overall score with the archetype, or the origin estimate. */
+export type BadgeKind = "score" | "origin";
+export const BADGE_KINDS: BadgeKind[] = ["score", "origin"];
+
+type BadgeInput = Pick<ScoreResult, "fullName" | "overall" | "archetype" | "unavailable"> & { origin?: ScoreResult["origin"] };
+
+const ORIGIN_BG: Record<string, string> = { "Vibe-coded": "#b45309", "Made by people": "#0f766e" };
+
 export interface BadgeSegment {
   text: string;
   bg: string;
 }
 
 /** The segments a card's badge shows. An unavailable card shows only "not scored". */
-export function badgeSegments(r: Pick<ScoreResult, "overall" | "archetype" | "unavailable">): BadgeSegment[] {
-  if (r.unavailable) return [{ text: "vibecard", bg: NAME_BG }, { text: "not scored", bg: NOT_SCORED_BG }];
+export function badgeSegments(r: Pick<ScoreResult, "overall" | "archetype" | "unavailable"> & { origin?: ScoreResult["origin"] }, kind: BadgeKind = "score"): BadgeSegment[] {
+  if (r.unavailable || (kind === "origin" && r.origin == null)) return [{ text: "vibecard", bg: NAME_BG }, { text: "not scored", bg: NOT_SCORED_BG }];
+  if (kind === "origin" && r.origin) return [{ text: "vibecard", bg: NAME_BG }, { text: r.origin.label, bg: ORIGIN_BG[r.origin.label] }];
   return [
     { text: "vibecard", bg: NAME_BG },
     { text: `${r.overall}/100`, bg: scoreColor(r.overall) },
@@ -50,16 +59,18 @@ export function badgeSegments(r: Pick<ScoreResult, "overall" | "archetype" | "un
 }
 
 /** Plain description for the SVG title and aria-label. */
-export function badgeLabel(r: Pick<ScoreResult, "fullName" | "overall" | "archetype" | "unavailable">): string {
-  return r.unavailable ? `VibeCard for ${r.fullName}: not scored` : `VibeCard for ${r.fullName}: ${r.overall}/100, ${r.archetype}`;
+export function badgeLabel(r: BadgeInput, kind: BadgeKind = "score"): string {
+  if (r.unavailable) return `VibeCard for ${r.fullName}: not scored`;
+  if (kind === "origin") return r.origin ? `VibeCard origin estimate for ${r.fullName}: ${r.origin.label}` : `VibeCard for ${r.fullName}: not scored`;
+  return `VibeCard for ${r.fullName}: ${r.overall}/100, ${r.archetype}`;
 }
 
 /** The badge SVG for a card. */
-export function badgeSvg(r: Pick<ScoreResult, "fullName" | "overall" | "archetype" | "unavailable">): string {
-  const segments = badgeSegments(r);
+export function badgeSvg(r: BadgeInput, kind: BadgeKind = "score"): string {
+  const segments = badgeSegments(r, kind);
   const widths = segments.map((s) => textWidth(s.text) + PAD * 2);
   const total = widths.reduce((a, b) => a + b, 0);
-  const label = escapeXml(badgeLabel(r));
+  const label = escapeXml(badgeLabel(r, kind));
   let x = 0;
   const rects: string[] = [];
   const texts: string[] = [];

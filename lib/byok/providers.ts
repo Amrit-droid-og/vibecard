@@ -4,7 +4,8 @@
  * request only: it is never stored, cached, logged or put into an error message.
  */
 
-import { checkEndpoint } from "./endpoint";
+import { resolveEndpoint } from "./endpoint";
+import { type PinnedTarget, pinnedPost } from "./pinned";
 import { ByokError } from "./errors";
 import { PROVIDER_IDS, type ProviderId } from "./messages";
 
@@ -40,6 +41,8 @@ export function parseByokConfig(body: unknown): ByokConfig {
 
 interface Request {
   url: string;
+  /** Set for custom endpoints: connect to this checked address only. */
+  pinned?: PinnedTarget;
   headers: Record<string, string>;
   body: unknown;
   read: (json: unknown) => string | null;
@@ -69,9 +72,9 @@ async function buildRequest(cfg: ByokConfig, system: string, user: string): Prom
     case "openai":
       return openAiShape("https://api.openai.com/v1/chat/completions", cfg, system, user, true);
     case "compatible": {
-      const base = await checkEndpoint(cfg.baseUrl ?? "");
-      const url = `${base.toString().replace(/\/+$/, "")}/chat/completions`;
-      return openAiShape(url, cfg, system, user, false);
+      const target = await resolveEndpoint(cfg.baseUrl ?? "");
+      const url = `${target.url.toString().replace(/\/+$/, "")}/chat/completions`;
+      return { ...openAiShape(url, cfg, system, user, false), pinned: { ...target, url: new URL(url) } };
     }
     case "anthropic":
       return {
@@ -115,25 +118,30 @@ export function providerError(status: number): ByokError {
 /** Sends one request to the chosen provider and returns the model's text reply. */
 export async function callProvider(cfg: ByokConfig, system: string, user: string, timeoutMs: number = PROVIDER_TIMEOUT_MS): Promise<string> {
   const req = await buildRequest(cfg, system, user);
-  let res: Response;
-  try {
-    res = await fetch(req.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...req.headers },
-      body: JSON.stringify(req.body),
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (err) {
-    const name = (err as { name?: string } | null)?.name;
-    throw name === "TimeoutError" || name === "AbortError" ? new ByokError("timeout", 504) : new ByokError("failed", 502);
+  const headers = { "Content-Type": "application/json", ...req.headers };
+  const payload = JSON.stringify(req.body);
+  let status: number;
+  let text: string;
+  if (req.pinned) {
+    const reply = await pinnedPost(req.pinned, headers, payload, timeoutMs, MAX_REPLY_BYTES);
+    status = reply.status;
+    text = reply.text;
+  } else {
+    let res: Response;
+    try {
+      res = await fetch(req.url, { method: "POST", headers, body: payload, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name;
+      throw name === "TimeoutError" || name === "AbortError" ? new ByokError("timeout", 504) : new ByokError("failed", 502);
+    }
+    status = res.status;
+    if (res.ok === false) {
+      await res.body?.cancel().catch(() => undefined);
+      throw providerError(status);
+    }
+    text = await res.text().catch(() => "");
   }
-  if (res.ok === false) {
-    await res.body?.cancel().catch(() => undefined);
-    throw providerError(res.status);
-  }
-  const text = await res.text().catch(() => "");
+  if (status < 200 || status >= 300) throw providerError(status);
   if (text.length === 0 || text.length > MAX_REPLY_BYTES) throw new ByokError("badReply", 502);
   let json: unknown;
   try {

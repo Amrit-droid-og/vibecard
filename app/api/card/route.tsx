@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { cardCacheControl } from "@/lib/card-hash";
+import { coldLoadIp } from "@/lib/request-guard";
 import { loadCard } from "@/lib/card-data";
 import { toUserError } from "@/lib/errors";
 import { renderCardPng } from "@/lib/render";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   const repo = params.get("repo") ?? "";
   const input = owner ? `${owner}/${repo}` : repo;
   try {
-    const card = await loadCard(input);
+    const card = await loadCard(input, { ip: coldLoadIp(req.headers) });
     const png = await renderCardPng(card);
     return new Response(new Uint8Array(png), {
       status: 200,

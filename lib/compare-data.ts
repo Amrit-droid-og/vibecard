@@ -2,6 +2,7 @@
  * Server-side loading for /compare. Calls GitHub only through lib/card-data.ts.
  */
 
+import { pageCallerIp } from "./request-ip";
 import { loadCard, publicResult } from "./card-data";
 import { MESSAGES, NotFoundError, toUserError } from "./errors";
 import { parseRepoInput } from "./github";
@@ -21,7 +22,7 @@ export async function resolveSide(input: string): Promise<Side> {
     return { kind: "error", input, message: MESSAGES.invalidInput };
   }
   try {
-    return { kind: "card", input: slug, result: publicResult(await loadCard(slug)) };
+    return { kind: "card", input: slug, result: publicResult(await loadCard(slug, { ip: await pageCallerIp() })) };
   } catch (err) {
     if (err instanceof NotFoundError) return { kind: "error", input, message: MESSAGES.notFound };
     return { kind: "error", input, message: toUserError(err).message };

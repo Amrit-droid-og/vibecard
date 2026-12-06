@@ -14,6 +14,8 @@ export const MESSAGES = {
   render: "Could not render the card.",
   verificationFailed: "Verification failed.",
   misconfigured: "Server misconfigured",
+  crossOrigin: "Requests must come from this site.",
+  tooLarge: "Request body too large.",
 } as const;
 
 /** Body for the per-IP limit on /api/score. */
@@ -97,11 +99,27 @@ export class GraphqlUnavailableError extends UpstreamError {
   }
 }
 
+/** Per-IP limit on cold loads (repos not yet cached today). */
+export class IpLimitError extends AppError {
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super("ip limited", 429);
+    this.name = "IpLimitError";
+    this.retryAfterMs = retryAfterMs;
+  }
+  userMessage(): string {
+    return ipRateLimitMessage(this.retryAfterMs);
+  }
+}
+
 /** Maps any thrown value to a status code and a plain user message. */
 export function toUserError(err: unknown): { status: number; message: string; retryAfterSec?: number } {
   if (err instanceof RateLimitError) {
     const retryAfterSec = Math.max(1, Math.ceil((err.resetAtMs - Date.now()) / 1000));
     return { status: err.status, message: err.userMessage(), retryAfterSec };
+  }
+  if (err instanceof IpLimitError) {
+    return { status: 429, message: err.userMessage(), retryAfterSec: Math.max(1, Math.ceil(err.retryAfterMs / 1000)) };
   }
   if (err instanceof AppError) {
     return { status: err.status, message: err.userMessage() };

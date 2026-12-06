@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MESSAGES } from "@/lib/errors";
 import { DEEP_GENRE_IDS, GENRE_INFO, PILLARS, pillarScores } from "@/lib/genres";
 import { ORIGIN_STYLE, scoreColor } from "@/lib/score-color";
-import { badgeMarkdown, badgePath, cardAltText, comparePath, permalinkPath } from "@/lib/share";
+import { analysisPath, badgeMarkdown, badgePath, cardAltText, comparePath, permalinkPath } from "@/lib/share";
 import type { GenreScore, ScoreResult } from "@/lib/types";
 import { DeepPassPanel } from "./DeepPassPanel";
 import { InteractiveRadar } from "./InteractiveRadar";
@@ -79,6 +79,7 @@ const ICONS = {
   compare: "M7 4v12M13 4v12M4 8l3-4 3 4M10 12l3 4 3-4",
   check: "M4 10.5l4 4 8-9",
   lock: "M6 9V7a4 4 0 018 0v2M5 9h10v8H5z",
+  chart: "M3 17h14M6 14V9M10 14V5M14 14v-3",
 };
 
 const actionClass =
@@ -90,6 +91,7 @@ function ShareActions({ owner, repo, imageSrc, deep }: { owner: string; repo: st
   const [copied, copy] = useCopy();
   const permalink = `${origin}${permalinkPath(owner, repo)}`;
   const snippet = badgeMarkdown(origin, owner, repo);
+  const originSnippet = badgeMarkdown(origin, owner, repo, "origin");
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
@@ -109,9 +111,13 @@ function ShareActions({ owner, repo, imageSrc, deep }: { owner: string; repo: st
           <Icon d={copied === "badge" ? ICONS.check : ICONS.badge} />
           {copied === "badge" ? "Badge copied" : "Copy badge"}
         </button>
-        <Link href={comparePath(`${owner}/${repo}`)} prefetch={false} className={`col-span-2 ${actionClass}`}>
+        <Link href={analysisPath(owner, repo)} prefetch={false} className={actionClass}>
+          <Icon d={ICONS.chart} />
+          Full analysis
+        </Link>
+        <Link href={comparePath(`${owner}/${repo}`)} prefetch={false} className={actionClass}>
           <Icon d={ICONS.compare} />
-          Compare with another repo
+          Compare
         </Link>
       </div>
       <div className="flex flex-col gap-2 rounded-lg border border-white/5 bg-black/20 p-3">
@@ -122,6 +128,12 @@ function ShareActions({ owner, repo, imageSrc, deep }: { owner: string; repo: st
         <code className="block truncate font-mono text-[11px] text-zinc-500" title={snippet}>
           {snippet}
         </code>
+        <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/5 pt-2">
+          <img src={badgePath(owner, repo, null, "origin")} alt={`VibeCard origin badge for ${owner}/${repo}`} height={20} className="h-5 w-auto" />
+          <button type="button" onClick={() => copy("origin-badge", originSnippet)} className="text-xs text-zinc-400 underline underline-offset-4 hover:text-zinc-200">
+            {copied === "origin-badge" ? "Origin badge copied" : "Copy origin badge"}
+          </button>
+        </div>
       </div>
     </div>
   );

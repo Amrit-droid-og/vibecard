@@ -1,0 +1,26 @@
+name: A score looks wrong
+description: A genre score, evidence line or origin estimate that does not match the repo
+labels: [scoring]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: Repo
+      description: owner/repo of the card
+      placeholder: pallets/flask
+    validations:
+      required: true
+  - type: input
+    id: genre
+    attributes:
+      label: Genre or origin
+      placeholder: Release discipline
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the card says and what you expected
+      description: Link to the files or data that show the difference.
+    validations:
+      required: true

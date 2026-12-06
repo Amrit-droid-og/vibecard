@@ -183,6 +183,14 @@ export interface OriginClassification {
   confidence: number;
   /** Which pass produced the label. */
   basis: Depth;
+  /** Every signal that moved the estimate, with its points (positive toward vibe-coded). */
+  signals: OriginSignal[];
+}
+
+/** One origin signal: a plain label (sentence case, under 70 characters) and its points. */
+export interface OriginSignal {
+  label: string;
+  points: number;
 }
 
 /** One ranked improvement for a low-scoring genre. */
@@ -211,6 +219,17 @@ export interface GenreScore {
   pass: "standard" | "deep";
 }
 
+/** Headline repo numbers shown on the card's stat strip. Plain GitHub counts, not scores. */
+export interface CardFacts {
+  stars: number;
+  forks: number;
+  /** Commits on the default branch in the 30 days before the reference time. */
+  commits30: number;
+  openIssues: number;
+  /** Total releases; null when unknown. */
+  releases: number | null;
+}
+
 export interface ScoreResult {
   owner: string;
   repo: string;
@@ -224,6 +243,8 @@ export interface ScoreResult {
   origin: OriginClassification | null;
   /** Up to five improvements, biggest overall gain first. */
   tips: ImprovementTip[];
+  /** Headline counts for the stat strip; null for an unavailable card. */
+  facts: CardFacts | null;
   /** Chaos factor, reported as-is. */
   chaos: number;
   archetype: string;

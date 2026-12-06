@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Wordmark and the one secondary page. Server component, no client code. */
+/** Wordmark and the secondary pages. Server component, no client code. */
 export function SiteHeader() {
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
@@ -12,8 +12,14 @@ export function SiteHeader() {
         VibeCard
       </Link>
       <nav className="flex items-center gap-5 text-sm text-zinc-400">
+        <Link href="/explore" prefetch={false} className="hover:text-zinc-100">
+          Explore
+        </Link>
         <Link href="/compare" prefetch={false} className="hover:text-zinc-100">
           Compare
+        </Link>
+        <Link href="/methodology" prefetch={false} className="hidden hover:text-zinc-100 sm:inline">
+          Methodology
         </Link>
       </nav>
     </header>

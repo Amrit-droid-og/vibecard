@@ -17,6 +17,16 @@ import { NOW, normalFixture, vibeCodedFixture, youngFixture } from "./fixtures";
 // The compatible adapter resolves the endpoint host; answer with a public address.
 vi.mock("node:dns/promises", async (orig) => ({ ...(await orig<typeof import("node:dns/promises")>()), lookup: async () => [{ address: "93.184.216.34", family: 4 }] }));
 
+// Custom endpoints go through the pinned transport; record what it is asked to do.
+const pinnedCalls: { address: string; url: string; headers: Record<string, string>; body: string }[] = [];
+let pinnedReply: { status: number; text: string } = { status: 200, text: "{}" };
+vi.mock("@/lib/byok/pinned", () => ({
+  pinnedPost: async (target: { url: URL; address: string }, headers: Record<string, string>, body: string) => {
+    pinnedCalls.push({ address: target.address, url: target.url.toString(), headers, body });
+    return pinnedReply;
+  },
+}));
+
 const KEY = "sk-test-0123456789abcdef";
 const SYSTEM = "system text";
 const USER = "user text";
@@ -188,10 +198,18 @@ describe("provider adapters", () => {
     expect(JSON.parse(String(calls[0].init.body)).generationConfig.responseMimeType).toBe("application/json");
   });
 
-  it("calls a compatible endpoint after checking it", async () => {
-    const calls = stubProvider(200, { choices: [{ message: { content: reply } }] });
+  it("calls a compatible endpoint through the pinned transport, at the checked address", async () => {
+    const calls = stubProvider(200, {});
+    pinnedCalls.length = 0;
+    pinnedReply = { status: 200, text: JSON.stringify({ choices: [{ message: { content: reply } }] }) };
     expect(await callProvider({ provider: "compatible", model: "local-model", key: KEY, baseUrl: "https://llm.example.com/v1/" }, SYSTEM, USER)).toBe(reply);
-    expect(calls[0].url).toBe("https://llm.example.com/v1/chat/completions");
+    expect(calls).toHaveLength(0);
+    expect(pinnedCalls).toHaveLength(1);
+    expect(pinnedCalls[0].url).toBe("https://llm.example.com/v1/chat/completions");
+    expect(pinnedCalls[0].address).toBe("93.184.216.34");
+    expect(pinnedCalls[0].headers.Authorization).toBe(`Bearer ${KEY}`);
+    pinnedReply = { status: 401, text: "" };
+    await expect(callProvider({ provider: "compatible", model: "m", key: KEY, baseUrl: "https://llm.example.com/v1" }, SYSTEM, USER)).rejects.toThrow(BYOK_MESSAGES.invalidKey);
   });
 
   it("maps provider statuses to plain errors without echoing the key", async () => {
@@ -345,7 +363,7 @@ describe("POST /api/deep", () => {
     return { card: { ...scoreRepo(data, NOW), avatarDataUri: null }, data, files: [{ path: "src/a.ts", content: "export {}" }], tree: ["src/a.ts"], truncated: false };
   };
 
-  async function post(body: unknown, ip: string) {
+  async function post(body: unknown, ip: string, extraHeaders: Record<string, string> = {}) {
     vi.resetModules();
     vi.doMock("@/lib/card-data", async (orig) => ({ ...(await orig<typeof import("@/lib/card-data")>()), loadDeepSources: async () => src() }));
     // Replaced whole: the real module loads the Satori wasm through the stubbed fetch.
@@ -353,7 +371,7 @@ describe("POST /api/deep", () => {
     const { POST } = await import("@/app/api/deep/route");
     const req = new Request("http://localhost/api/deep", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
+      headers: { "Content-Type": "application/json", "x-forwarded-for": ip, ...extraHeaders },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
     const res = await POST(req as never);
@@ -388,6 +406,16 @@ describe("POST /api/deep", () => {
     expect(calls).toHaveLength(0);
     const bad = await post("{oops", "203.0.113.3");
     expect(bad.json.error).toBe(BYOK_MESSAGES.badConfig);
+  });
+
+  it("refuses cross-site requests and oversized bodies before any provider call", async () => {
+    const calls = stubProvider(200, {});
+    const cross = await post({ repo: "acme/widget", provider: "openai", model: "m", key: KEY }, "203.0.113.5", { origin: "https://evil.example", host: "localhost" });
+    expect(cross.res.status).toBe(403);
+    expect(cross.json.error).toBe("Requests must come from this site.");
+    const big = await post({ repo: "acme/widget", provider: "openai", model: "m", key: KEY, pad: "x".repeat(20_000) }, "203.0.113.5");
+    expect(big.res.status).toBe(413);
+    expect(calls).toHaveLength(0);
   });
 
   it("does not write the key to the console", async () => {

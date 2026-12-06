@@ -8,6 +8,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ByokError } from "./errors";
+import type { PinnedTarget } from "./pinned";
 
 /** True for loopback, private, link-local, carrier-grade NAT, multicast and other non-public addresses. */
 export function isPrivateAddress(ip: string): boolean {
@@ -31,8 +32,12 @@ export function isPrivateAddress(ip: string): boolean {
 type Resolver = (host: string) => Promise<{ address: string }[]>;
 const defaultResolver: Resolver = (host) => lookup(host, { all: true, verbatim: true });
 
-/** Parses and checks a custom base URL; throws ByokError("badEndpoint") when it is not public HTTPS. */
-export async function checkEndpoint(raw: string, resolve: Resolver = defaultResolver): Promise<URL> {
+/**
+ * Parses and checks a custom base URL, and returns the public address it resolved to so the
+ * request can connect to exactly that address (lib/byok/pinned.ts). Throws
+ * ByokError("badEndpoint") when it is not public HTTPS.
+ */
+export async function resolveEndpoint(raw: string, resolve: Resolver = defaultResolver): Promise<PinnedTarget> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -43,9 +48,10 @@ export async function checkEndpoint(raw: string, resolve: Resolver = defaultReso
   if (url.protocol !== "https:" || url.username || url.password || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || host.endsWith(".local")) {
     throw new ByokError("badEndpoint", 400);
   }
-  if (isIP(host)) {
+  const literal = isIP(host);
+  if (literal) {
     if (isPrivateAddress(host)) throw new ByokError("badEndpoint", 400);
-    return url;
+    return { url, address: host, family: literal === 6 ? 6 : 4 };
   }
   let addrs: { address: string }[];
   try {
@@ -54,5 +60,11 @@ export async function checkEndpoint(raw: string, resolve: Resolver = defaultReso
     throw new ByokError("badEndpoint", 400);
   }
   if (addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) throw new ByokError("badEndpoint", 400);
-  return url;
+  const first = addrs[0].address;
+  return { url, address: first, family: isIP(first) === 6 ? 6 : 4 };
+}
+
+/** The checked URL only; see resolveEndpoint. */
+export async function checkEndpoint(raw: string, resolve: Resolver = defaultResolver): Promise<URL> {
+  return (await resolveEndpoint(raw, resolve)).url;
 }

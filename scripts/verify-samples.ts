@@ -37,7 +37,8 @@ function hashOf(meta: CardMeta): string {
     verdict: meta.verdict,
     notScored: meta.notScored as GenreId[],
     depth: meta.depth,
-    origin: meta.origin ? { label: meta.origin } : null,
+    origin: meta.origin ? { label: meta.origin, confidence: meta.originMeter ?? undefined } : null,
+    facts: meta.facts ? { stars: meta.facts[0], forks: meta.facts[1], commits30: meta.facts[2], openIssues: meta.facts[3], releases: meta.facts[4] } : null,
   });
 }
 

@@ -18,6 +18,10 @@ export interface CardMeta {
   depth: "standard" | "deep";
   /** Origin label shown on the card, or null. */
   origin: string | null;
+  /** Origin meter value (0-100) shown on the card, or null. */
+  originMeter: number | null;
+  /** Stat strip counts: stars, forks, commits in 30 days, open issues, releases. */
+  facts: [number, number, number, number, number | null] | null;
   /** Card hash (lib/card-hash.ts) at render time. */
   v: string;
 }
@@ -32,6 +36,8 @@ export function cardMeta(r: ScoreResult, v: string): CardMeta {
     notScored: [...r.notScored],
     depth: r.depth,
     origin: r.origin?.label ?? null,
+    originMeter: r.origin?.confidence ?? null,
+    facts: r.facts ? [r.facts.stars, r.facts.forks, r.facts.commits30, r.facts.openIssues, r.facts.releases] : null,
     v,
   };
 }

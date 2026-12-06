@@ -11,7 +11,7 @@ FAIL=0
 # lib/improvement-prompt.ts and lib/export.ts hold copy shown or copied in the UI.
 # lib/copy-rules.ts and lib/origin-markers.ts list restricted terms in order to filter or
 # detect them; they are internal and stay out of the scan.
-UI="app components lib/render.tsx lib/site.ts lib/errors.ts lib/archetype.ts lib/scoring lib/badge.ts lib/share.ts lib/genres.ts lib/byok lib/compare.ts lib/improvement-prompt.ts lib/export.ts README.md"
+UI="app components lib/render.tsx lib/site.ts lib/errors.ts lib/archetype.ts lib/scoring lib/badge.ts lib/share.ts lib/genres.ts lib/byok lib/compare.ts lib/improvement-prompt.ts lib/export.ts lib/dashboard.ts lib/seo.ts lib/explore.ts README.md"
 
 if grep -rInP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}]' $TARGETS; then
   echo "FAIL: emoji found"; FAIL=1

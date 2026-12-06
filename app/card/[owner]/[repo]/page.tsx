@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/JsonLd";
 import { VibeCardPreview } from "@/components/VibeCardPreview";
 import { loadCard, publicResult } from "@/lib/card-data";
 import { cardVersion } from "@/lib/card-hash";
 import { NotFoundError, toUserError } from "@/lib/errors";
 import { parseRepoInput } from "@/lib/github";
 import { cardImagePath, cardImageUrl } from "@/lib/permalink";
-import { cardAltText } from "@/lib/share";
+import { breadcrumbLd, repoAnalysisLd } from "@/lib/seo";
+import { analysisPath, cardAltText, permalinkPath } from "@/lib/share";
+import { pageCallerIp } from "@/lib/request-ip";
 import { siteUrl } from "@/lib/site";
 import type { ScoreResult } from "@/lib/types";
 
@@ -36,7 +39,7 @@ type Loaded = { kind: "card"; result: ScoreResult; version: string | null } | { 
  */
 async function load(s: Params): Promise<Loaded> {
   try {
-    const card = await loadCard(`${s.owner}/${s.repo}`);
+    const card = await loadCard(`${s.owner}/${s.repo}`, { ip: await pageCallerIp() });
     return { kind: "card", result: publicResult(card), version: cardVersion(card) };
   } catch (err) {
     if (err instanceof NotFoundError) return { kind: "missing" };
@@ -91,6 +94,14 @@ export default async function CardPage({ params }: { params: Promise<Params> }) 
   const repo = loaded.kind === "card" ? loaded.result.repo : s.repo;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col px-5 pt-6 pb-20 sm:pt-10">
+      {loaded.kind === "card" ? (
+        <JsonLd
+          data={[
+            repoAnalysisLd(loaded.result, new URL(permalinkPath(owner, repo), siteUrl()).toString()),
+            breadcrumbLd([["VibeCard", "/"], [`${owner}/${repo}`, permalinkPath(owner, repo)]]),
+          ]}
+        />
+      ) : null}
       <h1 className="sr-only">
         VibeCard for {owner}/{repo}
       </h1>
@@ -101,9 +112,14 @@ export default async function CardPage({ params }: { params: Promise<Params> }) 
         imageSrc={cardImagePath(owner, repo, loaded.kind === "card" ? loaded.version : null)}
         error={loaded.kind === "error" ? loaded.message : null}
       />
-      <Link href="/" className="mt-12 self-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200">
-        Score another repo
-      </Link>
+      <div className="mt-12 flex flex-wrap justify-center gap-6 text-sm text-zinc-400">
+        <Link href={analysisPath(owner, repo)} prefetch={false} className="underline underline-offset-4 hover:text-zinc-200">
+          Full analysis of {owner}/{repo}
+        </Link>
+        <Link href="/" className="underline underline-offset-4 hover:text-zinc-200">
+          Score another repo
+        </Link>
+      </div>
     </main>
   );
 }

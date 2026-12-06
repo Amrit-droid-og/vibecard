@@ -26,7 +26,7 @@ export function refineOrigin(standard: OriginClassification | null, reply: DeepR
   const vibe = confidence >= VIBE_THRESHOLD;
   const label: OriginClassification["label"] = vibe ? "Vibe-coded" : "Made by people";
   const reason = reply.reason ?? (label === standard.label ? standard.reason : vibe ? "Code patterns point to AI tools" : "Code patterns read as hand written");
-  return { label, reason, confidence, basis: "deep" };
+  return { label, reason, confidence, basis: "deep", signals: [...standard.signals, { label: "Code patterns read in sampled source", points: Math.round((reply.likelihood - standard.confidence) / 2) }] };
 }
 
 /** Builds the 32-genre result from the standard result and a validated reply. Pure. */

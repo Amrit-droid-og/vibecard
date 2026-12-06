@@ -6,7 +6,8 @@
  */
 
 import { LruCache, singleFlight } from "./cache";
-import { NotFoundError, UpstreamError } from "./errors";
+import { IpLimitError, NotFoundError, UpstreamError } from "./errors";
+import { SlidingWindowLimiter } from "./ip-limit";
 import { fetchDeepSources, fetchRepoDataWithFallback, parseRepoInput } from "./github";
 import { scoreRepo, startOfUtcDay } from "./scoring";
 import type { CardInput, RepoData, ScoreResult, SourceSample } from "./types";
@@ -17,13 +18,30 @@ const dataCache = new LruCache<RepoData>(200, 60 * 60 * 1000);
 const unavailableCache = new LruCache<CardInput>(200, 60 * 1000);
 const inflight = new Map<string, Promise<CardInput>>();
 
+/**
+ * Cold loads per client: a repo not yet cached today costs GitHub quota, so each IP may
+ * trigger at most COLD_LOADS_PER_WINDOW of them per window. Cached cards are unlimited.
+ * Keyless routes and pages pass the caller's IP; scripts and tests pass none.
+ */
+export const COLD_LOADS_PER_WINDOW = 40;
+const coldLimiter = new SlidingWindowLimiter(COLD_LOADS_PER_WINDOW, 10 * 60 * 1000);
+
+export interface LoadOptions {
+  /** Client IP for the cold-load limit; omit to skip it. */
+  ip?: string;
+}
+
 /** Parses any accepted repo input, fetches, scores and caches. Throws typed errors from lib/errors. */
-export async function loadCard(input: string): Promise<CardInput> {
+export async function loadCard(input: string, opts: LoadOptions = {}): Promise<CardInput> {
   const { owner, repo } = parseRepoInput(input);
   const asOf = startOfUtcDay(Date.now());
   const key = `${owner}/${repo}`.toLowerCase() + `@${asOf}`;
   const hit = resultCache.get(key) ?? unavailableCache.get(key);
   if (hit) return hit;
+  if (opts.ip !== undefined && inflight.has(key) === false) {
+    const decision = coldLimiter.check(opts.ip);
+    if (decision.allowed === false) throw new IpLimitError(decision.retryAfterMs);
+  }
   return singleFlight(inflight, key, async () => {
     const data = await fetchRepoDataWithFallback(`${owner}/${repo}`, asOf);
     const card: CardInput = { ...scoreRepo(data, asOf), avatarDataUri: data.avatarDataUri };
@@ -63,6 +81,27 @@ export async function loadDeepSources(input: string): Promise<DeepSources> {
   return { card, data, ...src };
 }
 
+/**
+ * The standard card plus the RepoData behind it, for the analysis dashboard. Keyless and
+ * deterministic like the permalink: same cache, same UTC day, no model calls.
+ */
+export async function loadRepoAnalysis(input: string, opts: LoadOptions = {}): Promise<{ card: CardInput; data: RepoData | null }> {
+  const { owner, repo } = parseRepoInput(input);
+  const asOf = startOfUtcDay(Date.now());
+  const key = `${owner}/${repo}`.toLowerCase() + `@${asOf}`;
+  const card = await loadCard(input, opts);
+  if (card.unavailable) return { card, data: null };
+  let data = dataCache.get(key) ?? null;
+  if (data === null) {
+    const fresh = await fetchRepoDataWithFallback(`${owner}/${repo}`, asOf);
+    if (fresh.unavailable === false) {
+      dataCache.set(key, fresh);
+      data = fresh;
+    }
+  }
+  return { card, data };
+}
+
 /** The card without the embedded avatar, for JSON responses and client components. */
 export function publicResult(card: CardInput): ScoreResult {
   const { avatarDataUri: _avatar, ...result } = card;
@@ -71,6 +110,7 @@ export function publicResult(card: CardInput): ScoreResult {
 
 /** Test hook. */
 export function clearCardCacheForTest(): void {
+  coldLimiter.reset();
   resultCache.clear();
   unavailableCache.clear();
   dataCache.clear();
