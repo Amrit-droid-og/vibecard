@@ -24,7 +24,7 @@ export function ChartCard({ title, note, children, id }: { title: string; note?:
         <h2 id={id ? `${id}-title` : undefined} className="text-sm font-medium text-zinc-100">
           {title}
         </h2>
-        {note ? <p className="text-xs text-zinc-500">{note}</p> : null}
+        {note ? <p className="text-xs text-zinc-400">{note}</p> : null}
       </div>
       {children}
     </section>
@@ -35,7 +35,7 @@ export function StatTile({ label, value, hint }: { label: string; value: string;
   return (
     <div className="flex flex-col gap-1 rounded-xl border border-white/5 bg-[#0d0d16] px-4 py-3" title={hint}>
       <span className="text-2xl font-semibold text-white">{value}</span>
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="text-xs text-zinc-400">{label}</span>
     </div>
   );
 }
@@ -44,11 +44,11 @@ export function StatTile({ label, value, hint }: { label: string; value: string;
 export function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
     <details className="rounded-lg border border-white/5 bg-black/20 text-xs">
-      <summary className="cursor-pointer px-3 py-2 text-zinc-500 hover:text-zinc-300">Table view</summary>
+      <summary className="cursor-pointer px-3 py-2 text-zinc-400 hover:text-zinc-300">Table view</summary>
       <div className="overflow-x-auto px-3 pb-3">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="text-left text-zinc-500">
+            <tr className="text-left text-zinc-400">
               {head.map((h, i) => (
                 <th key={h} scope="col" className={`py-1.5 font-normal ${i > 0 ? "text-right" : ""}`}>
                   {h}
@@ -108,7 +108,7 @@ export function SegmentedBar({ items, unit = "%" }: { items: Share[]; unit?: str
         {items.map((i, idx) => (
           <li key={i.name} className="flex items-center gap-1.5 text-zinc-300">
             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: i.name === "Other" ? SERIES[6] : SERIES[idx % 6] }} aria-hidden="true" />
-            {i.name} <span className="tabular-nums text-zinc-500">{i.value}{unit}</span>
+            {i.name} <span className="tabular-nums text-zinc-400">{i.value}{unit}</span>
           </li>
         ))}
       </ul>
@@ -160,7 +160,7 @@ export function CommitSizeChart({ bars }: { bars: { day: string; subject: string
           );
         })}
       </svg>
-      <p className="text-xs text-zinc-500">Bar height uses a square root scale so small commits stay visible. Oldest on the left.</p>
+      <p className="text-xs text-zinc-400">Bar height uses a square root scale so small commits stay visible. Oldest on the left.</p>
     </div>
   );
 }
@@ -211,7 +211,7 @@ export function ReleaseTimeline({ releases }: { releases: { tag: string; day: st
           </g>
         ))}
       </svg>
-      <div className="flex justify-between px-[5%] text-xs tabular-nums text-zinc-500" aria-hidden="true">
+      <div className="flex justify-between px-[5%] text-xs tabular-nums text-zinc-400" aria-hidden="true">
         {axis.ticks.map((t, i) => (
           <span key={i}>{t.label}</span>
         ))}
@@ -267,7 +267,7 @@ export function HealthItem({ label, present }: { label: string; present: boolean
       <svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke={present ? "#0aac23" : "#dc3c3d"} strokeWidth={2} strokeLinecap="round" aria-hidden="true">
         <path d={present ? "M4 10.5l4 4 8-9" : "M5 5l10 10M15 5L5 15"} />
       </svg>
-      <span className={present ? "text-zinc-200" : "text-zinc-500"}>{label}</span>
+      <span className={present ? "text-zinc-200" : "text-zinc-400"}>{label}</span>
       <span className="sr-only">{present ? "present" : "missing"}</span>
     </li>
   );

@@ -15,7 +15,7 @@ export const COLOR_B = "#2dd4bf";
 function Side({ r, color, tag }: { r: ScoreResult; color: string; tag: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-white/5 bg-white/[0.02] p-5">
-      <div className="flex items-center gap-2 text-xs text-zinc-500">
+      <div className="flex items-center gap-2 text-xs text-zinc-400">
         <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
         {tag}
       </div>
@@ -26,19 +26,19 @@ function Side({ r, color, tag }: { r: ScoreResult; color: string; tag: string })
         <span className="text-5xl font-semibold tabular-nums tracking-tight" style={{ color: r.unavailable ? "#a1a1aa" : scoreColor(r.overall) }}>
           {r.overall}
         </span>
-        <span className="text-zinc-500">/100</span>
+        <span className="text-zinc-400">/100</span>
       </div>
       <p className="text-base font-medium text-white">{r.archetype}</p>
       <p className="text-sm text-zinc-400">{r.verdict}</p>
       {r.origin ? (
         <div className="flex flex-col gap-1">
           <span className={`self-start rounded-full border px-2.5 py-0.5 text-xs font-medium ${ORIGIN_STYLE[r.origin.label]}`}>{r.origin.label}</span>
-          <span className="text-xs text-zinc-500">{r.origin.reason}</span>
+          <span className="text-xs text-zinc-400">{r.origin.reason}</span>
         </div>
       ) : null}
       {r.tips.length > 0 ? (
         <div className="mt-2 flex flex-col gap-1 border-t border-white/5 pt-3">
-          <span className="text-xs text-zinc-500">Top improvements</span>
+          <span className="text-xs text-zinc-400">Top improvements</span>
           {r.tips.slice(0, 3).map((t) => (
             <span key={t.genre} className="text-xs text-zinc-300">
               {t.label} at {t.score}, about <span className="text-emerald-300">+{t.overallGain} overall</span>
@@ -103,15 +103,15 @@ export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: 
                 <p className="text-sm text-zinc-200">
                   {row.label}: <span style={{ color: COLOR_A }}>{row.a}</span> and <span style={{ color: COLOR_B }}>{row.b}</span>
                 </p>
-                <p className="text-zinc-500">
+                <p className="text-zinc-400">
                   <span style={{ color: COLOR_A }}>A</span> {row.evidenceA}
                 </p>
-                <p className="text-zinc-500">
+                <p className="text-zinc-400">
                   <span style={{ color: COLOR_B }}>B</span> {row.evidenceB}
                 </p>
               </>
             ) : (
-              <p className="text-zinc-500">Six pillars, each the mean of its genres. Point at a row to compare the evidence.</p>
+              <p className="text-zinc-400">Six pillars, each the mean of its genres. Point at a row to compare the evidence.</p>
             )}
           </div>
         </div>
@@ -120,7 +120,7 @@ export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: 
           <table className="w-full border-collapse text-sm" onMouseLeave={() => setActive(null)}>
             <caption className="sr-only">Genre scores for {a.fullName} and {b.fullName}, with the difference</caption>
             <thead>
-              <tr className="text-left text-xs text-zinc-500">
+              <tr className="text-left text-xs text-zinc-400">
                 <th scope="col" className="py-2 pr-3 font-normal">Genre</th>
                 <th scope="col" className="px-2 py-2 text-right font-normal" style={{ color: COLOR_A }}>A</th>
                 <th scope="col" className="px-2 py-2 text-right font-normal" style={{ color: COLOR_B }}>B</th>
@@ -140,12 +140,12 @@ export function CompareView({ a, b, comparison, summary }: { a: ScoreResult; b: 
                   <th scope="row" className="py-3 pr-3 text-left font-normal">
                     <span className="block text-zinc-200">
                       {r.label}
-                      {r.neutral ? <span className="ml-2 text-xs text-zinc-500">not part of overall</span> : null}
+                      {r.neutral ? <span className="ml-2 text-xs text-zinc-400">not part of overall</span> : null}
                     </span>
-                    <span className="mt-1 block text-xs text-zinc-500">
+                    <span className="mt-1 block text-xs text-zinc-400">
                       <span style={{ color: COLOR_A }}>A</span> {r.evidenceA}
                     </span>
-                    <span className="block text-xs text-zinc-500">
+                    <span className="block text-xs text-zinc-400">
                       <span style={{ color: COLOR_B }}>B</span> {r.evidenceB}
                     </span>
                   </th>

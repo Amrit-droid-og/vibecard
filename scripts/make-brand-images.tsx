@@ -3,7 +3,7 @@
  * @vercel/og, Noto Sans from /assets):
  *   assets/social-preview.png  1280x640  GitHub social preview
  *   public/og.png              1200x630  site OG and Twitter image
- *   public/favicon-32.png      32x32     PNG favicon
+ *   app/icon.png               32x32     PNG favicon
  *   app/apple-icon.png         180x180   touch icon
  * The card shown is samples/pallets-flask.png, a real card rendered by lib/render.tsx.
  * Run with: npx tsx scripts/make-brand-images.tsx
@@ -80,7 +80,7 @@ function Icon({ size }: { size: number }) {
   const out: [string, Buffer][] = [
     ["assets/social-preview.png", await png(<Banner width={1280} height={640} />, 1280, 640)],
     ["public/og.png", await png(<Banner width={1200} height={630} />, 1200, 630)],
-    ["public/favicon-32.png", await png(<Icon size={32} />, 32, 32)],
+    ["app/icon.png", await png(<Icon size={32} />, 32, 32)],
     ["app/apple-icon.png", await png(<Icon size={180} />, 180, 180)],
   ];
   for (const [file, buf] of out) {

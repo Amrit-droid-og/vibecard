@@ -1,0 +1,205 @@
+{
+  "scoredOn": "2026-12-06",
+  "cards": [
+    {
+      "repo": "pallets/flask",
+      "image": "/gallery/pallets-flask.webp",
+      "overall": 78,
+      "archetype": "The test bunker",
+      "verdict": "Testing leads, commit activity lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for pallets/flask: overall score 78 across 20 genres, archetype The test bunker, Made by people. Testing leads, commit activity lags."
+    },
+    {
+      "repo": "expressjs/express",
+      "image": "/gallery/expressjs-express.webp",
+      "overall": 75,
+      "archetype": "The test bunker",
+      "verdict": "Testing leads, onboarding lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for expressjs/express: overall score 75 across 20 genres, archetype The test bunker, Made by people. Testing leads, onboarding lags."
+    },
+    {
+      "repo": "react/react",
+      "image": "/gallery/react-react.webp",
+      "overall": 79,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, dependency freshness lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for react/react: overall score 79 across 20 genres, archetype The odd inventor, Made by people. Originality leads, dependency freshness lags."
+    },
+    {
+      "repo": "BurntSushi/ripgrep",
+      "image": "/gallery/burntsushi-ripgrep.webp",
+      "overall": 76,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, issue response lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for BurntSushi/ripgrep: overall score 76 across 20 genres, archetype The odd inventor, Made by people. Originality leads, issue response lags."
+    },
+    {
+      "repo": "vercel/next.js",
+      "image": "/gallery/vercel-next.js.webp",
+      "overall": 81,
+      "archetype": "The mad scientist",
+      "verdict": "Originality leads, documentation lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for vercel/next.js: overall score 81 across 20 genres, archetype The mad scientist, Made by people. Originality leads, documentation lags."
+    },
+    {
+      "repo": "microsoft/vscode",
+      "image": "/gallery/microsoft-vscode.webp",
+      "overall": 84,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, community lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for microsoft/vscode: overall score 84 across 20 genres, archetype The odd inventor, Made by people. Originality leads, community lags."
+    },
+    {
+      "repo": "torvalds/linux",
+      "image": "/gallery/torvalds-linux.webp",
+      "overall": 58,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, CI rigor lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for torvalds/linux: overall score 58 across 20 genres, archetype The odd inventor, Made by people. Originality leads, CI rigor lags."
+    },
+    {
+      "repo": "python/cpython",
+      "image": "/gallery/python-cpython.webp",
+      "overall": 79,
+      "archetype": "The careful builder",
+      "verdict": "Originality leads, community lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for python/cpython: overall score 79 across 20 genres, archetype The careful builder, Made by people. Originality leads, community lags."
+    },
+    {
+      "repo": "rust-lang/rust",
+      "image": "/gallery/rust-lang-rust.webp",
+      "overall": 76,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, community lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for rust-lang/rust: overall score 76 across 20 genres, archetype The odd inventor, Made by people. Originality leads, community lags."
+    },
+    {
+      "repo": "golang/go",
+      "image": "/gallery/golang-go.webp",
+      "overall": 65,
+      "archetype": "The stable workhorse",
+      "verdict": "Upkeep leads, CI rigor lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for golang/go: overall score 65 across 20 genres, archetype The stable workhorse, Made by people. Upkeep leads, CI rigor lags."
+    },
+    {
+      "repo": "nodejs/node",
+      "image": "/gallery/nodejs-node.webp",
+      "overall": 81,
+      "archetype": "The careful builder",
+      "verdict": "Originality leads, community lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for nodejs/node: overall score 81 across 20 genres, archetype The careful builder, Made by people. Originality leads, community lags."
+    },
+    {
+      "repo": "kubernetes/kubernetes",
+      "image": "/gallery/kubernetes-kubernetes.webp",
+      "overall": 76,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, CI rigor lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for kubernetes/kubernetes: overall score 76 across 20 genres, archetype The odd inventor, Made by people. Originality leads, CI rigor lags."
+    },
+    {
+      "repo": "django/django",
+      "image": "/gallery/django-django.webp",
+      "overall": 79,
+      "archetype": "The careful builder",
+      "verdict": "Originality leads, dependency hygiene lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for django/django: overall score 79 across 20 genres, archetype The careful builder, Made by people. Originality leads, dependency hygiene lags."
+    },
+    {
+      "repo": "vuejs/core",
+      "image": "/gallery/vuejs-core.webp",
+      "overall": 88,
+      "archetype": "The mad scientist",
+      "verdict": "Originality leads, documentation lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for vuejs/core: overall score 88 across 20 genres, archetype The mad scientist, Made by people. Originality leads, documentation lags."
+    },
+    {
+      "repo": "sveltejs/svelte",
+      "image": "/gallery/sveltejs-svelte.webp",
+      "overall": 81,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, API stability lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for sveltejs/svelte: overall score 81 across 20 genres, archetype The odd inventor, Made by people. Originality leads, API stability lags."
+    },
+    {
+      "repo": "denoland/deno",
+      "image": "/gallery/denoland-deno.webp",
+      "overall": 84,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, contributor spread lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for denoland/deno: overall score 84 across 20 genres, archetype The odd inventor, Made by people. Originality leads, contributor spread lags."
+    },
+    {
+      "repo": "rails/rails",
+      "image": "/gallery/rails-rails.webp",
+      "overall": 77,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, dependency freshness lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for rails/rails: overall score 77 across 20 genres, archetype The odd inventor, Made by people. Originality leads, dependency freshness lags."
+    },
+    {
+      "repo": "tailwindlabs/tailwindcss",
+      "image": "/gallery/tailwindlabs-tailwindcss.webp",
+      "overall": 80,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, security hygiene lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for tailwindlabs/tailwindcss: overall score 80 across 20 genres, archetype The odd inventor, Made by people. Originality leads, security hygiene lags."
+    },
+    {
+      "repo": "vitejs/vite",
+      "image": "/gallery/vitejs-vite.webp",
+      "overall": 81,
+      "archetype": "The careful builder",
+      "verdict": "Originality leads, API stability lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for vitejs/vite: overall score 81 across 20 genres, archetype The careful builder, Made by people. Originality leads, API stability lags."
+    },
+    {
+      "repo": "neovim/neovim",
+      "image": "/gallery/neovim-neovim.webp",
+      "overall": 70,
+      "archetype": "The odd inventor",
+      "verdict": "Originality leads, API stability lags.",
+      "origin": "Made by people",
+      "notScored": 0,
+      "alt": "VibeCard for neovim/neovim: overall score 70 across 20 genres, archetype The odd inventor, Made by people. Originality leads, API stability lags."
+    }
+  ]
+}

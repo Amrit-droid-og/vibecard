@@ -35,7 +35,7 @@ export default function ExplorePage() {
               return (
                 <li key={r} className="flex flex-col gap-1.5 rounded-xl border border-white/5 bg-[#0d0d16] px-4 py-3">
                   <Link href={permalinkPath(owner, repo)} prefetch={false} className="font-mono text-sm text-zinc-100 hover:text-violet-300">{r}</Link>
-                  <span className="flex gap-3 text-xs text-zinc-500">
+                  <span className="flex gap-3 text-xs text-zinc-400">
                     <Link href={analysisPath(owner, repo)} prefetch={false} className="hover:text-zinc-300">Analysis</Link>
                     <Link href={comparePath(r, rival)} prefetch={false} className="hover:text-zinc-300">Compare with {rival.split("/")[1]}</Link>
                   </span>

@@ -5,6 +5,7 @@ import { ACCURACY_NOTE, auditJson, auditMarkdown, depthNote } from "@/lib/export
 import { improvementPrompt } from "@/lib/improvement-prompt";
 import { shareLinks } from "@/lib/share";
 import type { ScoreResult } from "@/lib/types";
+export { AnalysisNotes } from "./AnalysisNotes";
 
 /** Copies text and reports which button did it for two seconds. */
 export function useCopy(): [string | null, (key: string, text: string) => Promise<void>] {
@@ -54,21 +55,6 @@ function Panel({ title, children, aside }: { title: string; children: ReactNode;
 }
 
 /** Full versions of the depth note and the accuracy caution. */
-export function AnalysisNotes({ depth }: { depth: ScoreResult["depth"] }) {
-  return (
-    <div className="grid grid-cols-1 gap-3 text-xs leading-relaxed sm:grid-cols-2">
-      <p className="rounded-xl border border-sky-500/15 bg-sky-500/[0.04] px-4 py-3 text-sky-100/80">
-        <span className="font-medium text-sky-200">Analysis depth. </span>
-        {depthNote(depth)}
-      </p>
-      <p className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] px-4 py-3 text-amber-100/80">
-        <span className="font-medium text-amber-200">Accuracy. </span>
-        {ACCURACY_NOTE}
-      </p>
-    </div>
-  );
-}
-
 /** Ranked improvements and the copy-ready improvement prompt. */
 export function TipsPanel({ result }: { result: ScoreResult }) {
   const [copied, copy] = useCopy();
@@ -88,11 +74,11 @@ export function TipsPanel({ result }: { result: ScoreResult }) {
         <ol className="flex flex-col gap-2">
           {result.tips.map((t, i) => (
             <li key={t.genre} className="flex gap-3 rounded-lg bg-black/20 px-3 py-2.5">
-              <span className="mt-0.5 text-xs tabular-nums text-zinc-500">{i + 1}</span>
+              <span className="mt-0.5 text-xs tabular-nums text-zinc-400">{i + 1}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <span className="text-zinc-200">
-                    {t.label} <span className="text-zinc-500">at {t.score}</span>
+                    {t.label} <span className="text-zinc-400">at {t.score}</span>
                   </span>
                   <span className="text-xs tabular-nums text-emerald-300">
                     about +{t.gain} genre, +{t.overallGain} overall
@@ -108,7 +94,7 @@ export function TipsPanel({ result }: { result: ScoreResult }) {
         <summary className="cursor-pointer px-3 py-2 text-xs text-zinc-400 hover:text-zinc-200">Show the improvement prompt</summary>
         <pre className="max-h-80 overflow-auto px-3 pb-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-zinc-400">{prompt}</pre>
       </details>
-      <p className="text-xs text-zinc-500">Paste the prompt into your coding assistant. Gains are estimates from the scoring weights.</p>
+      <p className="text-xs text-zinc-400">Paste the prompt into your coding assistant. Gains are estimates from the scoring weights.</p>
     </Panel>
   );
 }
@@ -136,14 +122,14 @@ export function ExportPanel({ result }: { result: ScoreResult }) {
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-zinc-500">Share the permalink on</span>
+        <span className="text-zinc-400">Share the permalink on</span>
         {shareLinks(permalink, result.fullName, result.overall).map((l) => (
           <a key={l.id} href={l.href} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-zinc-300 hover:border-violet-400/60 hover:text-white">
             {l.label}
           </a>
         ))}
       </div>
-      {result.depth === "deep" ? <p className="text-xs text-zinc-500">Share links point to the permalink, which always shows the standard 20-genre pass.</p> : null}
+      {result.depth === "deep" ? <p className="text-xs text-zinc-400">Share links point to the permalink, which always shows the standard 20-genre pass.</p> : null}
     </Panel>
   );
 }

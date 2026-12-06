@@ -28,3 +28,6 @@ remotion/public/generated/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Local launch reports: screenshots and Lighthouse output
+reports/

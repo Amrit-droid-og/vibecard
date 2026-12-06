@@ -20,10 +20,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+/*
+ * Motion. Every timing is a maximum: card entrance 250ms, radar draw-in 600ms with axes
+ * 40ms apart, gallery reveal 300ms, score count-up 800ms (components/CountUp.tsx). Nothing
+ * loops. prefers-reduced-motion turns all of it off and shows the final state at once.
+ */
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -51,37 +61,48 @@ body {
   }
 }
 
-@keyframes slide {
+@keyframes draw {
   from {
-    left: -35%;
+    stroke-dashoffset: 1;
   }
   to {
-    left: 100%;
+    stroke-dashoffset: 0;
   }
 }
 
-@keyframes shimmer {
+@keyframes appear {
   from {
-    background-position: -200% 0;
+    opacity: 0;
   }
   to {
-    background-position: 200% 0;
+    opacity: 1;
   }
 }
 
-.fade-in {
-  animation: fade-in 0.35s ease-out both;
+.fade-in,
+.card-in {
+  animation: fade-in 250ms ease-out both;
 }
 
 .bar {
   transform-origin: left center;
-  animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: grow 500ms ease-out both;
+}
+
+/* Radar: six axes draw in 400ms each, 40ms apart (done by 600ms); the shape grows from 200ms to 600ms. */
+.radar-axis {
+  stroke-dasharray: 1;
+  animation: draw 400ms ease-out both;
 }
 
 .radar-shape {
   transform-box: view-box;
   transform-origin: center;
-  animation: radar-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: radar-in 400ms ease-out 200ms both;
+}
+
+.radar-dot {
+  animation: appear 200ms ease-out 400ms both;
 }
 
 .radar-label {
@@ -93,22 +114,45 @@ g[role="button"]:focus-visible .radar-label {
   text-decoration: underline;
 }
 
+.reveal {
+  transition:
+    opacity 300ms ease-out,
+    transform 300ms ease-out;
+}
+
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+/* Loading states are static: an elapsed seconds counter carries the progress. */
 .indeterminate {
-  animation: slide 1.2s ease-in-out infinite;
+  left: 0;
+  width: 100%;
+  opacity: 0.5;
 }
 
 .shimmer {
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.04) 50%, transparent 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
+  .card-in,
   .bar,
+  .radar-axis,
   .radar-shape,
-  .indeterminate,
-  .shimmer {
+  .radar-dot {
     animation: none;
+  }
+  .radar-axis {
+    stroke-dasharray: none;
+  }
+  .reveal {
+    transition: none;
+  }
+  .reveal-hidden {
+    opacity: 1;
+    transform: none;
   }
 }

@@ -14,7 +14,8 @@ import {
   TableView,
 } from "@/components/charts";
 import { JsonLd } from "@/components/JsonLd";
-import { AnalysisNotes, TipsPanel } from "@/components/ReportPanels";
+import { AnalysisNotes } from "@/components/AnalysisNotes";
+import { TipsPanel } from "@/components/ReportPanels";
 import { loadRepoAnalysis, publicResult } from "@/lib/card-data";
 import { cardVersion } from "@/lib/card-hash";
 import { type DashboardData, buildDashboard } from "@/lib/dashboard";
@@ -108,7 +109,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 pt-6 pb-20 sm:pt-10">
       <JsonLd data={[repoAnalysisLd(r, url), breadcrumbLd([["VibeCard", "/"], [r.fullName, permalinkPath(r.owner, r.repo)], ["Analysis", analysisPath(r.owner, r.repo)]])]} />
-      <nav aria-label="Breadcrumb" className="text-xs text-zinc-500">
+      <nav aria-label="Breadcrumb" className="text-xs text-zinc-400">
         <Link href="/" prefetch={false} className="hover:text-zinc-300">VibeCard</Link>
         <span className="px-1.5">/</span>
         <Link href={permalinkPath(r.owner, r.repo)} prefetch={false} className="hover:text-zinc-300">{r.fullName}</Link>
@@ -131,7 +132,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
         </div>
         <div className="flex items-baseline gap-1">
           <span className="text-6xl font-semibold tracking-tight" style={{ color: r.unavailable ? "#a1a1aa" : scoreColor(r.overall) }}>{r.overall}</span>
-          <span className="text-lg text-zinc-500">/100</span>
+          <span className="text-lg text-zinc-400">/100</span>
         </div>
       </header>
 
@@ -179,7 +180,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
             if (members.length === 0) return null;
             return (
               <div key={p.id} className="flex flex-col gap-2">
-                <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">{p.label}</h3>
+                <h3 className="text-xs font-medium tracking-wide text-zinc-400 uppercase">{p.label}</h3>
                 <ul className="flex flex-col gap-2">
                   {members.map((g) => (
                     <li key={g.id} className="flex flex-col gap-1" title={g.evidence}>
@@ -190,7 +191,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
                       <span className="h-1.5 rounded-full bg-white/5">
                         <span className="block h-1.5 rounded-full" style={{ width: `${Math.max(1, g.score)}%`, backgroundColor: g.id === "chaos-factor" ? "#fbbf24" : scoreColor(g.score) }} />
                       </span>
-                      <span className="text-[11px] text-zinc-500">{g.evidence}</span>
+                      <span className="text-[11px] text-zinc-400">{g.evidence}</span>
                     </li>
                   ))}
                 </ul>
@@ -204,27 +205,27 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ChartCard id="activity" title="Commit activity" note={`Commits per day across the last ${d.activity.reduce((a, b) => a + b.commits, 0)} commits on the default branch.`}>
-              {d.activity.length > 0 ? <ActivityChart days={d.activity} /> : <p className="text-sm text-zinc-500">No commits found.</p>}
+              {d.activity.length > 0 ? <ActivityChart days={d.activity} /> : <p className="text-sm text-zinc-400">No commits found.</p>}
               <TableView head={["Day", "Commits", "Added", "Deleted"]} rows={d.activity.map((a) => [a.day, a.commits, a.additions, a.deletions])} />
             </ChartCard>
             <ChartCard id="commit-size" title="Commit size" note="Lines added and deleted per commit, bots, merges and dependency bumps left out.">
-              {d.commitBars.length > 0 ? <CommitSizeChart bars={d.commitBars} /> : <p className="text-sm text-zinc-500">Commit sizes are not available for this repo.</p>}
+              {d.commitBars.length > 0 ? <CommitSizeChart bars={d.commitBars} /> : <p className="text-sm text-zinc-400">Commit sizes are not available for this repo.</p>}
               <TableView head={["Day", "Author", "Added", "Deleted"]} rows={d.commitBars.map((b) => [`${b.day} ${b.subject}`, b.author, b.additions, b.deletions])} />
             </ChartCard>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ChartCard id="contributors" title="Who wrote the recent commits" note="Share of the last 30 commits by author, bots left out.">
-              {d.authors.length > 0 ? <BarList items={d.authors} format={(v) => `${v} commit${v === 1 ? "" : "s"}`} /> : <p className="text-sm text-zinc-500">No authors found.</p>}
-              {d.stats.outsidePrShare !== null ? <p className="text-xs text-zinc-500">{d.stats.outsidePrShare}% of recent merged PRs came from people outside the core team.</p> : null}
+              {d.authors.length > 0 ? <BarList items={d.authors} format={(v) => `${v} commit${v === 1 ? "" : "s"}`} /> : <p className="text-sm text-zinc-400">No authors found.</p>}
+              {d.stats.outsidePrShare !== null ? <p className="text-xs text-zinc-400">{d.stats.outsidePrShare}% of recent merged PRs came from people outside the core team.</p> : null}
             </ChartCard>
             <ChartCard id="languages" title="Languages" note="Share of code bytes, as GitHub counts them.">
-              {d.languages.length > 0 ? <SegmentedBar items={d.languages} /> : <p className="text-sm text-zinc-500">GitHub reports no languages.</p>}
+              {d.languages.length > 0 ? <SegmentedBar items={d.languages} /> : <p className="text-sm text-zinc-400">GitHub reports no languages.</p>}
             </ChartCard>
           </div>
 
           <ChartCard id="releases" title="Releases" note={d.stats.medianReleaseGapDays === null ? "Recent releases on GitHub." : `The last ${d.releases.length} releases, a median of ${d.stats.medianReleaseGapDays} days apart.`}>
-            {d.releases.length > 1 ? <ReleaseTimeline releases={d.releases} /> : <p className="text-sm text-zinc-500">{d.releases.length === 1 ? `One release: ${d.releases[0].tag} on ${d.releases[0].day}.` : "No GitHub releases."}</p>}
+            {d.releases.length > 1 ? <ReleaseTimeline releases={d.releases} /> : <p className="text-sm text-zinc-400">{d.releases.length === 1 ? `One release: ${d.releases[0].tag} on ${d.releases[0].day}.` : "No GitHub releases."}</p>}
             {d.releases.length > 0 ? <TableView head={["Tag", "Published", "Type"]} rows={[...d.releases].reverse().map((x) => [x.tag, x.day, x.prerelease ? "prerelease" : "release"])} /> : null}
           </ChartCard>
 
@@ -243,7 +244,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-xs">
                     <thead>
-                      <tr className="text-left text-zinc-500">
+                      <tr className="text-left text-zinc-400">
                         <th scope="col" className="py-1.5 font-normal">Package</th>
                         <th scope="col" className="py-1.5 font-normal">Declared</th>
                         <th scope="col" className="py-1.5 font-normal">Latest</th>
@@ -267,7 +268,7 @@ export default async function AnalysisPage({ params }: { params: Promise<Params>
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-zinc-500">No supported manifest found (package.json, pyproject.toml, Cargo.toml or go.mod).</p>
+                <p className="text-sm text-zinc-400">No supported manifest found (package.json, pyproject.toml, Cargo.toml or go.mod).</p>
               )}
             </ChartCard>
             <ChartCard id="health" title="Repository health files">

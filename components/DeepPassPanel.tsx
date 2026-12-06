@@ -112,7 +112,7 @@ export function DeepPassPanel({ repo, onResult }: DeepPassPanelProps) {
   }
 
   const loading = state.kind === "loading";
-  const field = "h-10 rounded-lg border border-white/10 bg-black/40 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 focus:outline-none";
+  const field = "h-10 rounded-lg border border-white/10 bg-black/40 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 focus:outline-none";
 
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.02]" aria-labelledby="deep-pass-heading">
@@ -126,14 +126,14 @@ export function DeepPassPanel({ repo, onResult }: DeepPassPanelProps) {
           <span id="deep-pass-heading" className="text-sm font-medium text-zinc-100">
             Deep pass with your own AI key
           </span>
-          <span className="text-xs text-zinc-500">Adds 12 code-level genres for 32 in all. Your key is sent for this one request and not stored on the server.</span>
+          <span className="text-xs text-zinc-400">Adds 12 code-level genres for 32 in all. Your key is sent for this one request and not stored on the server.</span>
         </span>
         <span className="rounded-full border border-violet-400/40 px-2.5 py-0.5 text-xs text-violet-200">BYOK</span>
       </button>
       {open ? (
         <form onSubmit={run} className="flex flex-col gap-3 border-t border-white/5 px-5 py-4" autoComplete="off">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            <label className="flex flex-col gap-1 text-xs text-zinc-400">
               Provider
               <select value={provider} onChange={(e) => setProvider(e.target.value as ProviderId)} className={field}>
                 {PROVIDER_IDS.map((p) => (
@@ -143,17 +143,17 @@ export function DeepPassPanel({ repo, onResult }: DeepPassPanelProps) {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            <label className="flex flex-col gap-1 text-xs text-zinc-400">
               Model ID
               <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="As your provider names it" required spellCheck={false} className={`${field} font-mono`} />
             </label>
             {provider === "compatible" ? (
-              <label className="flex flex-col gap-1 text-xs text-zinc-500 sm:col-span-2">
+              <label className="flex flex-col gap-1 text-xs text-zinc-400 sm:col-span-2">
                 Endpoint base URL
                 <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://host/v1" inputMode="url" required spellCheck={false} className={`${field} font-mono`} />
               </label>
             ) : null}
-            <label className="flex flex-col gap-1 text-xs text-zinc-500 sm:col-span-2">
+            <label className="flex flex-col gap-1 text-xs text-zinc-400 sm:col-span-2">
               API key
               <input type="password" value={key} onChange={(e) => setKey(e.target.value)} required autoComplete="off" spellCheck={false} className={`${field} font-mono`} />
             </label>
@@ -179,7 +179,7 @@ export function DeepPassPanel({ repo, onResult }: DeepPassPanelProps) {
             >
               {loading ? `Running deep pass, ${elapsed}s` : "Run deep pass"}
             </button>
-            <span className="text-xs text-zinc-500">Reads up to 24 source files (160 KB). Usually 20 to 60 seconds, billed to your provider account.</span>
+            <span className="text-xs text-zinc-400">Reads up to 24 source files (160 KB). Usually 20 to 60 seconds, billed to your provider account.</span>
           </div>
           {state.kind === "error" ? (
             <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-300">

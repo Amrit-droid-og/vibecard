@@ -25,7 +25,7 @@ function Field({ name, label, side, placeholder }: { name: "a" | "b"; label: str
   const error = side.kind === "error" ? side.message : null;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <label htmlFor={`compare-${name}`} className="text-xs text-zinc-500">
+      <label htmlFor={`compare-${name}`} className="text-xs text-zinc-400">
         {label}
       </label>
       <input
@@ -40,7 +40,7 @@ function Field({ name, label, side, placeholder }: { name: "a" | "b"; label: str
         placeholder={placeholder}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `compare-${name}-error` : undefined}
-        className={`h-11 rounded-xl border bg-black/40 px-3 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:ring-2 focus:ring-violet-500/30 focus:outline-none ${
+        className={`h-11 rounded-xl border bg-black/40 px-3 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:ring-2 focus:ring-violet-500/30 focus:outline-none ${
           error ? "border-red-500/50" : "border-white/10 focus:border-violet-500"
         }`}
       />
@@ -95,7 +95,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
         </p>
       ) : a.kind === "empty" && b.kind === "empty" ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-zinc-500">Try</span>
+          <span className="text-zinc-400">Try</span>
           {[
             [SAMPLE_REPOS[0], SAMPLE_REPOS[2]],
             [SAMPLE_REPOS[1], SAMPLE_REPOS[3]],

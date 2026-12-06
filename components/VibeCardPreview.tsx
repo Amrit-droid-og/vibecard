@@ -8,6 +8,7 @@ import { ORIGIN_STYLE, scoreColor } from "@/lib/score-color";
 import { analysisPath, badgeMarkdown, badgePath, cardAltText, comparePath, permalinkPath } from "@/lib/share";
 import type { GenreScore, ScoreResult } from "@/lib/types";
 import { DeepPassPanel } from "./DeepPassPanel";
+import { CountUp } from "./CountUp";
 import { InteractiveRadar } from "./InteractiveRadar";
 import { AnalysisNotes, ExportPanel, TipsPanel, useCopy, useOrigin } from "./ReportPanels";
 
@@ -38,7 +39,7 @@ function CardImage({ src, alt, label }: { src: string; alt: string; label: strin
     if (img && img.complete && img.naturalWidth > 0) setLoaded(true);
   }, []);
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/60 shadow-2xl shadow-violet-950/40">
+    <div className="card-in relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/60 shadow-2xl shadow-violet-950/40">
       {loaded === false && failed === false && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
           <div className="shimmer absolute inset-0" />
@@ -58,7 +59,7 @@ function CardImage({ src, alt, label }: { src: string; alt: string; label: strin
         alt={alt}
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className={`h-full w-full transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+        className={`h-full w-full transition-opacity duration-200 ease-out motion-reduce:transition-none ${loaded ? "opacity-100" : "opacity-0"}`}
       />
     </div>
   );
@@ -122,10 +123,10 @@ function ShareActions({ owner, repo, imageSrc, deep }: { owner: string; repo: st
       </div>
       <div className="flex flex-col gap-2 rounded-lg border border-white/5 bg-black/20 p-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-zinc-500">README badge</span>
+          <span className="text-xs text-zinc-400">README badge</span>
           <img src={badgePath(owner, repo)} alt={`VibeCard badge for ${owner}/${repo}`} height={20} className="h-5 w-auto" />
         </div>
-        <code className="block truncate font-mono text-[11px] text-zinc-500" title={snippet}>
+        <code className="block truncate font-mono text-[11px] text-zinc-400" title={snippet}>
           {snippet}
         </code>
         <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/5 pt-2">
@@ -156,7 +157,7 @@ function GenreRow({ g, notScored, highlighted, onEnter }: { g: GenreScore; notSc
             {notScored ? (
               <span className="ml-2 text-xs text-amber-400">not scored</span>
             ) : GENRE_NOTES[g.id] ? (
-              <span className="ml-2 text-xs text-zinc-500">{GENRE_NOTES[g.id]}</span>
+              <span className="ml-2 text-xs text-zinc-400">{GENRE_NOTES[g.id]}</span>
             ) : null}
           </span>
           <span className="font-semibold tabular-nums" style={{ color }}>
@@ -166,7 +167,7 @@ function GenreRow({ g, notScored, highlighted, onEnter }: { g: GenreScore; notSc
         <span className="block h-1 w-full overflow-hidden rounded-full bg-white/5">
           <span className="bar block h-1 rounded-full" style={{ width: `${g.score}%`, backgroundColor: color }} />
         </span>
-        <span className="text-xs leading-snug text-zinc-500">{g.evidence}</span>
+        <span className="text-xs leading-snug text-zinc-400">{g.evidence}</span>
       </div>
     </li>
   );
@@ -178,9 +179,9 @@ function LockedRow({ id }: { id: (typeof DEEP_GENRE_IDS)[number] }) {
     <li className="flex items-start justify-between gap-3 rounded-md px-2 py-2 text-sm opacity-60" title={info.reads}>
       <span className="flex flex-col gap-0.5">
         <span className="text-zinc-400">{info.label}</span>
-        <span className="text-xs text-zinc-600">{info.reads}</span>
+        <span className="text-xs text-zinc-400">{info.reads}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-500">
+      <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-400">
         <Icon d={ICONS.lock} />
         deep pass
       </span>
@@ -243,16 +244,16 @@ function Summary({ result }: { result: ScoreResult }) {
           <Pill className="border-white/10 bg-white/[0.03] text-zinc-300">{result.depth === "deep" ? "Deep pass, 32 genres" : "Standard pass, 20 genres"}</Pill>
         </div>
         {result.origin ? (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             Origin estimate: {result.origin.reason}. Heuristic, may be wrong.
           </p>
         ) : null}
       </div>
       <div className="flex items-baseline gap-1">
         <span className="text-6xl font-semibold tabular-nums tracking-tight" style={{ color: result.unavailable ? "#a1a1aa" : scoreColor(result.overall) }}>
-          {result.overall}
+          <CountUp value={result.overall} />
         </span>
-        <span className="text-lg text-zinc-500">/100</span>
+        <span className="text-lg text-zinc-400">/100</span>
       </div>
     </div>
   );
@@ -309,10 +310,10 @@ export function VibeCardPreview({ owner, repo, result, imageSrc, error = null }:
                     <p className="text-sm text-zinc-200">
                       {activePillar.label} <span className="font-semibold tabular-nums">{activePillar.score ?? "n/a"}</span>
                     </p>
-                    <p className="text-xs text-zinc-500">Mean of {activePillar.count} genres. They are highlighted below.</p>
+                    <p className="text-xs text-zinc-400">Mean of {activePillar.count} genres. They are highlighted below.</p>
                   </>
                 ) : (
-                  <p className="text-xs text-zinc-500">Six pillars, each the mean of its genres. Point at one to find its genres below.</p>
+                  <p className="text-xs text-zinc-400">Six pillars, each the mean of its genres. Point at one to find its genres below.</p>
                 )}
               </div>
             </div>

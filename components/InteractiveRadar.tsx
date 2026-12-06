@@ -66,6 +66,9 @@ export function InteractiveRadar({ labels, series, active, onActive, muted = [] 
             stroke={active === i ? "#c4b5fd" : "#ffffff"}
             strokeOpacity={active === i ? 0.7 : 0.08}
             strokeWidth={active === i ? 1.5 : 1}
+            pathLength={1}
+            className="radar-axis"
+            style={{ animationDelay: `${i * 40}ms` }}
           />
         );
       })}
@@ -81,7 +84,6 @@ export function InteractiveRadar({ labels, series, active, onActive, muted = [] 
               strokeWidth={2}
               strokeLinejoin="round"
               className="radar-shape"
-              style={{ animationDelay: `${si * 120}ms` }}
             />
             {pts.map((p, i) => (
               <circle
@@ -92,6 +94,7 @@ export function InteractiveRadar({ labels, series, active, onActive, muted = [] 
                 fill={muted.includes(i) ? "#71717a" : s.color}
                 stroke="#0a0a0f"
                 strokeWidth={1.5}
+                className="radar-dot"
               />
             ))}
           </g>
