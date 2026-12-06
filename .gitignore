@@ -4,12 +4,27 @@ out/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+
+# Environment files: only .env.example is committed
 .env
+.env.local
+.env.*.local
 .env*.local
+.env.development
+.env.production
 .vercel/
 .DS_Store
-# Local server and test logs
+
+# Local server, test and audit logs
 *.log
 nohup.out
+lighthouse/
+*.lighthouse.json
+
+# Remotion build output and intermediate renders
+remotion/out/
+remotion/node_modules/
+remotion/public/generated/
+
 # Personal Claude Code settings
 .claude/settings.local.json
