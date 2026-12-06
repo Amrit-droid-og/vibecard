@@ -14,6 +14,14 @@ Visitor API keys are sent per request over HTTPS, used for that one provider cal
 
 Out of scope: rate limit evasion by spreading requests across many addresses, findings that need a compromised browser or device, and reports from automated scanners without a working proof of concept.
 
+## How the app protects visitors and the token
+
+- Pages send a Content Security Policy, frame protection, HSTS and a strict referrer policy.
+- `POST /api/deep` refuses cross-site requests and bodies over 16 KB.
+- Each IP may load 40 uncached repositories per 10 minutes and score 10 per hour, so nobody can drain the GitHub token. Cached cards are unlimited, and GitHub's image proxy is exempt so README badges keep working.
+- A custom provider endpoint is resolved once, every address must be public, and the request connects to the checked address only.
+- In production, `/api/score` refuses to run without Turnstile keys.
+
 ## Supported versions
 
 Only the current main branch and the live deployment are supported.
